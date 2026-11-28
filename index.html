@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ECEAE6">
+  <meta name="description" content="Puzzle Lab. An interactive cube puzzle.">
+  <title>Puzzle Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./">Puzzle Lab</a>
+    <nav id="puzzle-nav" aria-label="Puzzles"></nav>
+  </header>
+  <main>
+    <section id="viewport" aria-label="Interactive 3D puzzle"><div id="loading" role="status">Loading cube&hellip;</div></section>
+    <div class="headline" aria-live="polite">
+      <div class="headline-copy" id="default-headline"><h1>The Cube.</h1><p>Twenty-six pieces. One way home.</p></div>
+      <div class="headline-copy result" id="result-headline" aria-hidden="true"><h1>Solved.</h1><p id="solved-detail"></p></div>
+    </div>
+    <section class="bottom-block" aria-label="Solve statistics and actions">
+      <output id="timer" class="number" aria-label="Elapsed time" aria-live="off">00:00.0</output>
+      <p class="session number"><output id="moves" class="number" aria-label="Move count">0</output> moves &middot; <output id="status" role="status">Free play</output></p>
+      <nav class="actions" aria-label="Puzzle actions">
+        <button id="scramble" class="primary" disabled>Scramble</button>
+        <button id="undo" disabled>Undo</button>
+        <button id="reset" disabled>Reset</button>
+      </nav>
+      <p id="hint">Drag a face to turn it.</p>
+    </section>
+    <button id="open-help" aria-label="Controls and help" aria-haspopup="dialog">?</button>
+  </main>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <h2 id="help-title">Controls</h2>
+    <div class="help-row"><span>Drag a face</span><span>Turn a layer</span></div>
+    <div class="help-row"><span>Drag background</span><span>Orbit</span></div>
+    <div class="help-row"><span>Scroll</span><span>Zoom</span></div>
+    <div class="help-row"><span class="number">U D L R F B</span><span>Turn faces</span></div>
+    <div class="help-row"><span class="number">Shift + key</span><span>Reverse</span></div>
+    <div class="help-row"><span class="number">M E S</span><span>Slices</span></div>
+    <div class="help-row"><span class="number">X Y Z</span><span>Rotate cube</span></div>
+    <div class="help-row"><span>Sound</span><button id="sound" aria-label="Enable sound" aria-pressed="false">Off</button></div>
+  </dialog>
+  <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>
+  <script type="module">
+    import('./js/main.js').catch(error => {
+      console.error(error);
+      const loading = document.querySelector('#loading');
+      loading.hidden = false;
+      loading.textContent = 'Unable to load 3D. Check your connection and WebGL support, then reload.';
+    });
+  </script>
+</body>
+</html>
