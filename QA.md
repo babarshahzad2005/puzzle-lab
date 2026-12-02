@@ -27,3 +27,14 @@ Test as a player, not as a developer: no console tricks count as "the player can
 - [ ] No console errors or warnings.
 - [ ] `node --check` all JS; `node --test tests/` passes.
 - [ ] Committed to git only after the above passes.
+
+## 5. Free view rotation (Chrome QA pending)
+- [ ] Repeated upward, sideways and diagonal background drags tumble without stops; speed is about 180 degrees per 360 CSS pixels.
+- [ ] Release coasts smoothly; a fresh pointerdown on either puzzle, background or UI immediately stops motion. Cancel, blur and help opening leave no captured gesture behind.
+- [ ] Pinch zoom and two-finger roll work together; lifting either finger resumes single-finger tumbling without jumps. Wheel/pinch obey zoom bounds, including mobile Pyramid.
+- [ ] Cube (all sizes) and Pyramid face drags follow the pointer upside-down, rolled 90 degrees and at arbitrary angles. Face gestures never rotate the camera.
+- [ ] Background double-click/double-tap returns to the default upright view in 500ms; reduced motion resets instantly. Face double-taps do not reset the view.
+- [ ] After six quiet seconds, idle rotation follows the current screen vertical; solve celebration makes one full turn in 1.8s. Any input stops either animation.
+- [ ] Key lighting stays upper-left-front at every orientation; all sticker colors remain readable. The floor shadow fades below the floor and when rolled/inverted, without appearing above the puzzle.
+- [ ] Rolled mobile Pyramid fits and centers correctly, retains pinch zoom, and resets without a distance jump. Check all existing viewport sizes.
+- [ ] Help says “Turn the view”; “Two-finger twist — Roll” appears only on coarse pointers.

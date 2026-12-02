@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FreeView } from './ui/freeView.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { puzzles, puzzleHash, puzzleForHash } from './puzzles/registry.js';
 import { HUD } from './ui/hud.js';
@@ -40,22 +40,22 @@ const capturedPointers = new Set();
 const activePointers = new Set();
 let lastInteraction = performance.now();
 let introStart = null;
-let solveOrbit = null;
-let viewReset = null;
 let fittedDistance = 19;
 let mobileFit = null;
 let backgroundTap = null;
 let previousTap = null;
 let silhouetteFit = null;
 
-function interact() {
+function interact(event) {
   lastInteraction = performance.now();
   introStart = null;
-  solveOrbit = null;
-  viewReset = null;
   camera.zoom = 1;
   camera.updateProjectionMatrix();
-  if (controls) controls.autoRotate = false;
+  if (controls) {
+    controls.turntable = false;
+    controls.animation = null;
+    if (event?.type !== 'pointermove') controls.velocity = [0, 0, 0];
+  }
 }
 window.addEventListener('pointerdown', event => { interact(); activePointers.add(event.pointerId); }, true);
 window.addEventListener('keydown', interact, true);
@@ -74,7 +74,7 @@ function cast(event) {
   raycaster.setFromCamera(pointer, camera);
 }
 
-// Capture-phase listeners run before OrbitControls sees the gesture.
+// Capture-phase listeners run before FreeView sees the gesture.
 canvas.addEventListener('pointerdown', event => {
   if (capturedPointers.size) { event.stopImmediatePropagation(); return; }
   cast(event);
@@ -135,39 +135,29 @@ function cancelPointerInteraction() {
     if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
   }
   capturedPointers.clear();
+  controls.cancel();
   controls.enabled = true;
 }
 window.addEventListener('blur', cancelPointerInteraction);
 document.addEventListener('ui:modal-open', cancelPointerInteraction);
 
-controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true;
-controls.dampingFactor = .08;
-controls.enablePan = false;
-controls.minPolarAngle = .05;
-controls.maxPolarAngle = Math.PI - .05;
-controls.target.set(0, 0, 0);
-controls.autoRotateSpeed = .6;
-controls.update();
-controls.saveState();
+controls = new FreeView(camera, canvas, {
+  reducedMotion: () => reducedMotion.matches,
+  onRest: () => { lastInteraction = performance.now(); },
+});
 
 function resetView() {
   interact();
-  // Flush residual orbit damping before taking ownership of the camera.
-  controls.enableDamping = false;
-  controls.update();
-  const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
   const defaultView = currentPuzzle.defaultView ?? [6, 5, 7];
   const defaultDistance = silhouetteFit ? fitVerticesCamera({ ...silhouetteFit, direction: defaultView }).distance
     : mobileFit ? fitMobileCamera({ ...mobileFit, direction: defaultView }) : fittedDistance;
   controls.minDistance = Math.min(controls.minDistance, defaultDistance);
   controls.maxDistance = Math.max(controls.maxDistance, defaultDistance);
-  const to = new THREE.Spherical().setFromVector3(new THREE.Vector3(...defaultView).normalize().multiplyScalar(defaultDistance));
-  to.theta = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
-  if (reducedMotion.matches) {
-    camera.position.setFromSpherical(to).add(controls.target);
-    controls.update();
-  } else viewReset = { start: performance.now(), from, to };
+  controls.resetTo(defaultView, defaultDistance);
+  if (silhouetteFit?.mobile && reducedMotion.matches) {
+    controls.minDistance = defaultDistance;
+    controls.maxDistance = defaultDistance * 1.35;
+  }
 }
 
 const room = new RoomEnvironment();
@@ -179,7 +169,7 @@ room.dispose();
 pmrem.dispose();
 const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
 keyLight.position.set(-3, 7, 5);
-scene.add(keyLight);
+scene.add(keyLight, keyLight.target);
 const bottomFill = new THREE.DirectionalLight(0xffffff, .3);
 bottomFill.position.set(0, -5, 0);
 scene.add(bottomFill);
@@ -215,14 +205,13 @@ function switchPuzzle(descriptor) {
     ? document.querySelector(document.body.dataset.solved === 'true' ? '#result-headline' : '#default-headline').cloneNode(true) : null;
   cancelPointerInteraction();
   currentPuzzle?.dispose();
-  controls.reset();
   hud.reset();
   currentDescriptor = descriptor;
   if (descriptor.family === 'cube') lastCube = descriptor;
   document.body.dataset.family = descriptor.family;
   currentPuzzle = descriptor.create(ctx);
   currentPuzzle.mount();
-  if (currentPuzzle.defaultView) camera.position.set(...currentPuzzle.defaultView).normalize().multiplyScalar(19);
+  controls.resetTo(currentPuzzle.defaultView ?? [6, 5, 7], 19, true);
   stats.select(descriptor);
   copy.querySelector('h1').textContent = descriptor.headline.title;
   copy.querySelector('p').replaceChildren(...descriptor.headline.lines.map(sentence => {
@@ -242,7 +231,7 @@ function switchPuzzle(descriptor) {
     element.append(keys, label);
     return element;
   }));
-  canvas.setAttribute('aria-label', `${descriptor.navLabel} puzzle. Drag a face to turn; drag background to orbit. ${help.map(row => `${row.keys}: ${row.label}`).join('. ')}.`);
+  canvas.setAttribute('aria-label', `${descriptor.navLabel} puzzle. Drag a face to turn; drag background to turn the view. ${help.map(row => `${row.keys}: ${row.label}`).join('. ')}.`);
   sizeSwitcher.setAttribute('aria-hidden', String(descriptor.family !== 'cube'));
   for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.family === descriptor.family));
   for (const button of sizeSwitcher.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.id === descriptor.id));
@@ -307,24 +296,16 @@ soundButton.addEventListener('click', async () => {
 document.addEventListener('puzzle:solved', () => {
   resize();
   sound.solve();
-  if (!reducedMotion.matches) {
-    controls.autoRotate = false;
-    controls.enableDamping = false;
-    controls.update();
-    solveOrbit = {
-      start: performance.now(),
-      spherical: new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)),
-    };
-  }
+  controls.celebrate();
 });
 document.addEventListener('puzzle:reset', interact);
-document.addEventListener('puzzle:user-move', () => { solveOrbit = null; });
+document.addEventListener('puzzle:user-move', () => controls.stop());
 document.querySelector('#loading').hidden = true;
 introStart = reducedMotion.matches ? null : performance.now();
 document.body.classList.add('loaded');
 window.addEventListener('keydown', event => {
   if (event.defaultPrevented || hasDialog()) return;
-  if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
   currentPuzzle?.onKeyDown(event);
 });
 
@@ -364,7 +345,7 @@ function resize() {
   }
   // Layout offsets exclude the bottom block's entrance animation translation.
   const switcherTop = bottomBlock.offsetTop + sizeSwitcher.offsetTop;
-  viewReset = null;
+  controls.stop();
   fitHeadline();
   let centerX = width * .72;
   let centerY = height * .46;
@@ -388,14 +369,14 @@ function resize() {
     width, height, freeHeight: Math.max(1, switcherTop - document.querySelector('.site-header').getBoundingClientRect().bottom - 32),
     size: currentPuzzle.size, boundingRadius: currentPuzzle.boundingRadius,
   } : null;
-  fittedDistance = mobileFit ? fitMobileCamera({ ...mobileFit, direction: direction.toArray() }) : distanceForRadius(radius);
+  fittedDistance = mobileFit ? fitMobileCamera({ ...mobileFit, direction: direction.toArray(), right: controls.basis.right }) : distanceForRadius(radius);
   silhouetteFit = currentPuzzle.fitVertices ? {
     vertices: currentPuzzle.fitVertices, focal: focalPixels,
     width: mobile ? width * .78 : radius * 1.6,
     height: mobile ? mobileFit.freeHeight : radius * 1.6,
     centerX, centerY, viewportWidth: width, viewportHeight: height, mobile,
   } : null;
-  if (silhouetteFit) fittedDistance = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray() }).distance;
+  if (silhouetteFit) fittedDistance = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(), ...controls.basis }).distance;
   controls.minDistance = mobile ? fittedDistance : distanceForRadius(maxRadius);
   if (silhouetteFit) controls.minDistance = fittedDistance;
   controls.maxDistance = fittedDistance * 1.35;
@@ -403,7 +384,6 @@ function resize() {
   camera.clearViewOffset();
   camera.setViewOffset(width, height, width / 2 - centerX, height / 2 - centerY, width, height);
   camera.updateProjectionMatrix();
-  solveOrbit = null;
   controls.update();
 }
 new ResizeObserver(resize).observe(viewport);
@@ -430,37 +410,25 @@ renderer.setAnimationLoop(() => {
     camera.updateProjectionMatrix();
     if (t === 1) { introStart = null; camera.zoom = 1; camera.updateProjectionMatrix(); }
   }
-  const idle = !reducedMotion.matches && !solveOrbit && !viewReset && now - lastInteraction >= 6000 && !activePointers.size && !hasDialog() && !currentPuzzle?.active && !currentPuzzle?.queue?.length;
-  controls.autoRotate = idle;
-  controls.enableDamping = !idle && !solveOrbit && !viewReset && !reducedMotion.matches;
-  if (viewReset) {
-    const t = Math.min((now - viewReset.start) / 500, 1);
-    const { from, to } = viewReset;
-    const amount = ease(t);
-    camera.position.setFromSpherical(new THREE.Spherical(
-      THREE.MathUtils.lerp(from.radius, to.radius, amount),
-      THREE.MathUtils.lerp(from.phi, to.phi, amount),
-      THREE.MathUtils.lerp(from.theta, to.theta, amount),
-    )).add(controls.target);
-    if (t === 1) { viewReset = null; lastInteraction = now; }
-  }
-  if (solveOrbit) {
-    const t = Math.min((now - solveOrbit.start) / 1800, 1);
-    const spherical = solveOrbit.spherical.clone();
-    spherical.theta += 2 * Math.PI * ease(t);
-    camera.position.setFromSpherical(spherical).add(controls.target);
-    if (t === 1) { solveOrbit = null; lastInteraction = now; }
-  }
-  if (controls.enabled) controls.update(dt);
+  controls.turntable = !reducedMotion.matches && !controls.animation && now - lastInteraction >= 6000 && !activePointers.size && !hasDialog() && !currentPuzzle?.active && !currentPuzzle?.queue?.length;
+  const animatingView = Boolean(controls.animation);
+  controls.update(dt);
   if (silhouetteFit) {
     const direction = camera.position.clone().sub(controls.target).normalize();
-    const fit = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(),
-      distance: silhouetteFit.mobile && !viewReset ? undefined : camera.position.distanceTo(controls.target) });
-    if (silhouetteFit.mobile && !viewReset) {
-      camera.position.copy(direction).multiplyScalar(fit.distance).add(controls.target);
-      controls.minDistance = fit.distance;
-      controls.maxDistance = fit.distance * 1.35;
+    if (silhouetteFit.mobile && !animatingView) {
+      // Preserve the player's pinch/wheel zoom while the silhouette changes.
+      const zoomRatio = camera.position.distanceTo(controls.target) / controls.minDistance;
+      const fitted = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(), ...controls.basis });
+      controls.minDistance = fitted.distance;
+      controls.maxDistance = fitted.distance * 1.35;
+      camera.position.copy(direction).multiplyScalar(fitted.distance * Math.max(1, Math.min(1.35, zoomRatio))).add(controls.target);
     }
+    if (silhouetteFit.mobile && animatingView && !controls.animation) {
+      controls.minDistance = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(), ...controls.basis }).distance;
+      controls.maxDistance = controls.minDistance * 1.35;
+    }
+    const fit = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(), ...controls.basis,
+      distance: camera.position.distanceTo(controls.target) });
     const { viewportWidth: w, viewportHeight: h, centerX: x, centerY: y } = silhouetteFit;
     camera.setViewOffset(w, h, w / 2 - x + fit.x, h / 2 - y - fit.y, w, h);
   }
@@ -469,8 +437,10 @@ renderer.setAnimationLoop(() => {
   if (beginningTurn) sound.click();
   currentPuzzle?.update(dt);
   hud.update();
-  shadow.material.opacity = shadowOpacity(camera.position.y - controls.target.y, currentPuzzle.boundingRadius, shadow.position.y - controls.target.y);
+  shadow.material.opacity = shadowOpacity(camera.position.y - controls.target.y, currentPuzzle.boundingRadius, shadow.position.y - controls.target.y, controls.basis.up[1]);
   shadow.visible = camera.position.y > shadow.position.y;
+  keyLight.position.set(-3, 7, 5).applyQuaternion(camera.quaternion).add(controls.target);
+  keyLight.target.position.copy(controls.target);
   renderer.render(scene, camera);
 });
 canvas.addEventListener('webglcontextlost', event => {

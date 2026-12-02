@@ -115,3 +115,8 @@ body[data-family="pyramid"] #size-switcher { display: none; }
   body[data-family="pyramid"] #size-switcher { display: block; height: 20px; visibility: hidden; }
   body[data-family="pyramid"] #size-switcher button { display: none; }
 }
+
+.help-row.touch-only { display: none; }
+@media (pointer: coarse) {
+  .help-row.touch-only { display: flex; }
+}

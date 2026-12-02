@@ -20,9 +20,9 @@ The page uses a flat warm-grey studio backdrop, Geist text, and Geist Mono numbe
 
 The headline uses 76px type, reduced only when the available desktop height cannot accommodate it above the statistics. Its left column ends at 40% of viewport width minus 16px. Camera view offsets place the cube center at 72% width and 46% height. A conservative bounding sphere (2.56 units for 3×3, scaled by N/3 for other sizes) constrains zoom: its leftmost projected point is at least 46% width plus 16px, leaving a minimum 77.6px gap at 760px width. The initial cube height is approximately 46% of viewport height at the product angle; narrow or unusually tall viewports constrain size by available width. The same bound protects the layout at every orbit angle and through layer turns. Mobile clears the desktop offset and computes a centered view above the controls.
 
-Rendering uses Three.js Neutral tone mapping, exposure 1, sRGB output, a RoomEnvironment at intensity 0.8, and one white directional key at intensity 1.6. A transparent radial canvas texture beneath the cube provides a soft contact shadow. Body and sticker materials use the specified studio colors and roughness. Device pixel ratio is capped at 2.
+Rendering uses Three.js Neutral tone mapping, exposure 1, sRGB output, a RoomEnvironment at intensity 0.8, and one camera-relative upper-left-front white directional key at intensity 1.6, plus a weak bottom fill. A transparent radial canvas texture beneath the cube provides a world-fixed soft contact shadow, fading below the floor and when the view tilts away from upright. Body and sticker materials use the specified studio colors and roughness. Device pixel ratio is capped at 2.
 
-Scramble arms the timer; the first layer turn starts it. Undo and Reset retain their existing behavior. A timed solve crossfades the headline to the result, changes Scramble to Again, and moves the camera through one full azimuth orbit over 1.8 seconds. Puzzle coordinates stay unchanged. After six seconds without input the camera turns at speed 0.6; pointer or keyboard input stops it. Reduced motion disables UI entrances, transitions, idle rotation, and the solve orbit. Existing reduced-motion layer turns remain unchanged.
+Scramble arms the timer; the first layer turn starts it. Undo and Reset retain their existing behavior. A timed solve crossfades the headline to the result, changes Scramble to Again, and moves the camera through one full turn around the current screen-vertical axis over 1.8 seconds. Puzzle coordinates stay unchanged. After six seconds without input the camera turns slowly around its current screen-vertical axis; pointer or keyboard input stops it. Reduced motion disables UI entrances, transitions, idle rotation, and the solve orbit. Existing reduced-motion layer turns remain unchanged.
 
 The size switcher sits under the desktop headline and above the mobile timer. Selection is restored from #2, #3, #4, or #pyramid (unknown hashes normalize to #3); switching resets the session and crossfades the size-specific headline over 300ms. Camera distance and zoom limits scale with the bounding radius while cubie size remains 1 and the cube group remains unscaled.
 
@@ -34,7 +34,7 @@ Timed solves after a scramble are saved locally per puzzle id (up to 100); free 
 
 ## Play
 
-- Drag a visible cubie face to turn its layer live. At 6px the axis and layer lock; 1.6 world units turn 90 degrees, capped at 180 degrees either way. Release snaps to the nearest quarter turn, with a directional flick above 0.003 world units/ms over the last approximately 80ms rounding onward once the angle reaches 20% of a quarter turn. Settling takes 90-160ms; pointer cancellation or window blur returns the layer to zero without a move. Drag the background to orbit. Scroll or pinch on the background to zoom. The first face gesture owns its pointer until release.
+- Drag a visible cubie face to turn its layer live. At 6px the axis and layer lock; 1.6 world units turn 90 degrees, capped at 180 degrees either way. Release snaps to the nearest quarter turn, with a directional flick above 0.003 world units/ms over the last approximately 80ms rounding onward once the angle reaches 20% of a quarter turn. Settling takes 90-160ms; pointer cancellation or window blur returns the layer to zero without a move. Drag the background to turn the view freely in any direction (about 0.5 degrees per pixel), with decaying inertia and no pole stops. Scroll or pinch on the background to zoom; twist two fingers to roll. Double-click or double-tap the background to restore the default upright view over 500ms (instant with reduced motion). The first face gesture owns its pointer until release.
 - Press **U D L R F B** for clockwise face turns, as seen looking at that face from outside. Hold **Shift** for the prime/inverse turn (for example, Shift+R gives R′). Keys work without Caps Lock: physical R means R; Shift+R means R′.
 - **M E S** turn the middle slices on 3×3 only; even sizes ignore them and hide the help row. **X Y Z** rotate the entire cube following the R, U, F directions respectively. Shift reverses these too.
 - **Scramble** queues 11, 25, or 40 random quarter turns for sizes 2, 3, or 4. No consecutive turns share an axis and layer. The 4×4 scramble includes inner-layer turns. Inputs are locked while scrambling; **Reset** remains available.
@@ -48,6 +48,8 @@ Timed solves after a scramble are saved locally per puzzle id (up to 100); free 
 index.html                     Page shell and pinned import map
 css/style.css                  Studio layout, responsive sizing and motion
 js/main.js                     Rendering, environment, camera, input routing, navigation
+js/ui/freeView.js               Free camera tumbling, inertia, zoom/roll and view animations
+js/ui/freeViewMath.js           Dependency-free quaternion and damping math
 js/puzzles/registry.js          Puzzle descriptors and factories
 js/puzzles/Puzzle.js            Base puzzle lifecycle and input contract
 js/puzzles/cube/CubePuzzle.js    Cube geometry, move queue, gestures, solved detection
@@ -104,7 +106,7 @@ Pyramid is a three-layer regular tetrahedron of edge length 3, centered at the o
 ## Limitations
 
 - This is a local single-session playground: no saved sessions, solver, or accounts.
-- A drag starts only on an exposed outer surface; background touches orbit. One layer is selected per drag, and twists are queued serially.
+- A drag starts only on an exposed outer surface; background touches turn the view. One layer is selected per drag, and twists are queued serially.
 - Frame rate depends on device/GPU. Pixel ratio is capped at 2 and geometry/materials are shared.
 - The CDN dependency means a first offline visit cannot load the 3D scene. A visible loading error is shown for failed imports or WebGL initialization.
 

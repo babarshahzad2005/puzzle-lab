@@ -7,3 +7,6 @@ import './stats.test.mjs';
 import './pyramidMath.test.mjs';
 import './pyramidMoves.test.mjs';
 import './registry.test.mjs';
+import './freeViewMath.test.mjs';
+import './freeViewDrags.test.mjs';
+import './freeView.test.mjs';
