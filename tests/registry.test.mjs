@@ -5,7 +5,17 @@ import { fitMobileCamera } from '../js/ui/viewMath.js';
 let source = await readFile(new URL('../js/puzzles/registry.js', import.meta.url), 'utf8');
 source = source.replace(/import \{ CubePuzzle \}[^;]+;/, 'class CubePuzzle {}');
 source = source.replace(/import \{ PyramidPuzzle \}[^;]+;/, 'class PyramidPuzzle {}');
+source = source.replace(/import \{ TilesPuzzle \}[^;]+;/, 'class TilesPuzzle {}');
 const { puzzles, puzzleHash, puzzleForHash } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+
+test('Tiles routes are distinct from cubes and the family alias defaults to four', () => {
+  assert.equal(puzzleForHash('#tiles').id, 'tiles-4');
+  for (const size of [3, 4, 5]) {
+    const descriptor = puzzleForHash(`#tiles-${size}`);
+    assert.equal(descriptor.id, `tiles-${size}`);
+    assert.equal(puzzleHash(descriptor), `#tiles-${size}`);
+  }
+});
 
 test('descriptor routing preserves cube hashes, adds Pyramid, and normalizes unknown hashes to #3', () => {
   for (const [hash, id] of [['#2', 'cube-2'], ['#3', 'cube-3'], ['#4', 'cube-4'], ['#pyramid', 'pyramid']]) {
@@ -22,9 +32,13 @@ test('descriptors supply complete headlines, family navigation, factories and co
     const help = descriptor.help.filter(row => !row.when || row.when(descriptor));
     help.forEach(row => { assert.ok(row.keys); assert.ok(row.label); });
     if (descriptor.family === 'cube') assert.equal(help.some(row => row.keys === 'M E S'), descriptor.size === 3);
-    else {
+    else if (descriptor.family === 'pyramid') {
       assert.equal(descriptor.size, undefined);
       assert.deepEqual(help.map(row => row.keys), ['U L R B', '1 2 3 4', 'Shift + key']);
+    } else {
+      assert.equal(descriptor.family, 'tiles');
+      assert.ok([3, 4, 5].includes(descriptor.size));
+      assert.deepEqual(help.map(row => row.keys), ['Click a tile', 'Drag a tile', 'Arrow keys']);
     }
   }
 });

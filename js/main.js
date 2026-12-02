@@ -33,6 +33,7 @@ hud.onSolve = solve => stats.record(solve);
 let currentPuzzle;
 let currentDescriptor;
 let lastCube = puzzles.find(descriptor => descriptor.id === 'cube-3');
+let lastTiles = puzzles.find(descriptor => descriptor.id === 'tiles-4');
 let controls;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -208,6 +209,7 @@ function switchPuzzle(descriptor) {
   hud.reset();
   currentDescriptor = descriptor;
   if (descriptor.family === 'cube') lastCube = descriptor;
+  if (descriptor.family === 'tiles') lastTiles = descriptor;
   document.body.dataset.family = descriptor.family;
   currentPuzzle = descriptor.create(ctx);
   currentPuzzle.mount();
@@ -231,8 +233,22 @@ function switchPuzzle(descriptor) {
     element.append(keys, label);
     return element;
   }));
-  canvas.setAttribute('aria-label', `${descriptor.navLabel} puzzle. Drag a face to turn; drag background to turn the view. ${help.map(row => `${row.keys}: ${row.label}`).join('. ')}.`);
-  sizeSwitcher.setAttribute('aria-hidden', String(descriptor.family !== 'cube'));
+  const gestureHint = descriptor.family === 'tiles' ? 'Click or drag a tile to slide it.' : 'Drag a face to turn it.';
+  canvas.setAttribute('aria-label', `${descriptor.navLabel} puzzle. ${gestureHint} Drag background to turn the view. ${help.map(row => `${row.keys}: ${row.label}`).join('. ')}.`);
+  document.querySelector('#hint').textContent = gestureHint;
+  document.querySelector('#face-help').hidden = descriptor.family === 'tiles';
+  sizeSwitcher.setAttribute('aria-hidden', String(descriptor.size === undefined));
+  sizeSwitcher.setAttribute('aria-label', `${descriptor.navLabel} size`);
+  if (sizeSwitcher.dataset.family !== descriptor.family) {
+    sizeSwitcher.dataset.family = descriptor.family;
+    sizeSwitcher.replaceChildren(...puzzles.filter(item => item.family === descriptor.family && item.size).map(item => {
+      const button = document.createElement('button');
+      button.dataset.id = item.id;
+      button.textContent = `${item.size}\u00d7${item.size}`;
+      button.addEventListener('click', () => switchPuzzle(item));
+      return button;
+    }));
+  }
   for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.family === descriptor.family));
   for (const button of sizeSwitcher.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.id === descriptor.id));
   shadow.position.y = currentPuzzle.floorY ?? -descriptor.size / 2 - .02;
@@ -255,33 +271,11 @@ for (const family of [...new Set(puzzles.map(descriptor => descriptor.family))])
   const button = document.createElement('button');
   button.textContent = descriptor.navLabel;
   button.dataset.family = family;
-  button.addEventListener('click', () => switchPuzzle(family === 'cube' ? lastCube : descriptor));
+  button.addEventListener('click', () => switchPuzzle(family === 'cube' ? lastCube : family === 'tiles' ? lastTiles : descriptor));
   nav.append(button);
-}
-for (const descriptor of puzzles.filter(item => item.family === 'cube')) {
-  const button = document.createElement('button');
-  button.dataset.id = descriptor.id;
-  button.textContent = `${descriptor.size}\u00d7${descriptor.size}`;
-  button.addEventListener('click', () => switchPuzzle(descriptor));
-  sizeSwitcher.append(button);
 }
 function restoreSize() { switchPuzzle(puzzleForHash(location.hash)); }
 window.addEventListener('hashchange', restoreSize);
-const SOON = ['Tiles'];
-for (const name of SOON) {
-  const item = document.createElement('span');
-  item.className = 'soon-item';
-  item.setAttribute('aria-label', `${name}, coming soon`);
-  item.append(document.createTextNode(name));
-  const soon = document.createElement('small');
-  soon.textContent = 'Soon';
-  item.append(soon);
-  nav.append(item);
-}
-const soonCount = document.createElement('span');
-soonCount.className = 'mobile-soon';
-soonCount.textContent = `\u00b7 ${SOON.length} soon`;
-nav.append(soonCount);
 hud.bind(() => currentPuzzle);
 restoreSize();
 const soundButton = document.querySelector('#sound');
@@ -319,7 +313,7 @@ function fitHeadline() {
     headline.style.fontSize = '76px';
     const copy = document.querySelector('#default-headline');
     let size = 76;
-    const available = Math.max(40, bottom.top - height * .24 - 24 - sizeSwitcher.offsetHeight - (currentDescriptor.family === 'cube' ? 20 : 0));
+    const available = Math.max(40, bottom.top - height * .24 - 24 - sizeSwitcher.offsetHeight - (currentDescriptor.size ? 20 : 0));
     while ((copy.scrollHeight > available || Math.max(copy.scrollWidth, document.querySelector('#result-headline').scrollWidth) > headline.clientWidth) && size > 16) {
       headline.style.fontSize = `${--size}px`;
     }

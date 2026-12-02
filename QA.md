@@ -38,3 +38,15 @@ Test as a player, not as a developer: no console tricks count as "the player can
 - [ ] Key lighting stays upper-left-front at every orientation; all sticker colors remain readable. The floor shadow fades below the floor and when rolled/inverted, without appearing above the puzzle.
 - [ ] Rolled mobile Pyramid fits and centers correctly, retains pinch zoom, and resets without a distance jump. Check all existing viewport sizes.
 - [ ] Help says “Turn the view”; “Two-finger twist — Roll” appears only on coarse pointers.
+
+## 6. Tiles (Chrome QA pending; no CDN in the sandbox)
+- [ ] Cube, Pyramid and Tiles are real nav buttons; no Soon entry/counter. Tiles initially opens 4×4 and remembers its size across family switches. Check #tiles, #tiles-3, #tiles-4, #tiles-5; legacy cube/Pyramid hashes and unknown → #3 remain correct.
+- [ ] Each size has the exact headline and 3×3 / 4×4 / 5×5 switcher. Pyramid still preserves the mobile empty/solved slot. Tiles help has click, drag, arrows and shared controls, without face-turn copy.
+- [ ] Dark rounded tray, raised continuous rim, recessed well, thick off-white bevelled slabs, crisp Geist 500 ink numbers on top only. Inspect after delayed font loading, at DPR 1/2, and after rapid family switching. No seams, z-fighting or leaked textures.
+- [ ] Default view is about 55° elevation, readable and comparable in screen size to the 3×3 cube. Tray shadow matches its footprint; camera-relative light remains correct. Check all listed desktop/mobile sizes and ≥16px silhouette clearance while rolled, upside down, zooming and resetting the view.
+- [ ] Mouse and touch: click any aligned tile, including three/four cells away; all intervening tiles move together by one cell. Drag horizontally/vertically from arbitrary view orientations, including 90° roll. Tiles follow the pointer and clamp to one cell.
+- [ ] Below-half slow drags spring back; half-cell drags commit; forward flicks commit only at ≥20%. Away/perpendicular drags and nonaligned tile gestures do nothing and never orbit. Rim/background gestures rotate the view. Background double-click/tap restores the Tiles default.
+- [ ] All arrows move the opposite tile INTO the gap in the arrow direction; edges ignore unavailable moves. Ctrl/Cmd+Z and rapid Undo clicks reverse whole actions and subtract their tile counts. Exactly one click per slide with sound on.
+- [ ] Scramble shows one simultaneous ~500ms shuffle, never individual walk steps; finishes unsolved and Ready. User input during animation cannot corrupt state. Reset during shuffle, drag or settling restores 1…N²−1 and bottom-right gap with no later callbacks changing state.
+- [ ] Pointer cancel/lost capture, window blur, modal opening and family switching during a drag leave no stuck gesture, count or sound. Reduced motion shortens shuffle/slides and disables ambient motion as before.
+- [ ] Actually solve each size after scrambling: first committed slide starts time, each moved tile counts, result freezes once, Again works, and best/history persist separately for tiles-3/4/5 and cube ids. Free play never records a solve; history clear only affects the selected id.

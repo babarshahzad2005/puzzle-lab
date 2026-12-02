@@ -1,6 +1,6 @@
 # Puzzle Lab
 
-A static, modular 3D puzzle playground with Pyramid and 2×2, 3×3, and 4×4 cubes. The cubes have 8, 26, and 56 surface cubies and 24, 54, and 96 stickers respectively. Pyramid has 14 visible pieces and 36 stickers. Includes live mouse/touch layer dragging, keyboard turns, scramble, undo, and timed solving sessions.
+A static, modular 3D puzzle playground with Cube (2×2, 3×3, 4×4), Pyramid, and Tiles (3×3, 4×4, 5×5). The cubes have 8, 26, and 56 surface cubies and 24, 54, and 96 stickers respectively. Pyramid has 14 visible pieces and 36 stickers. Includes live mouse/touch dragging, keyboard moves, scramble, undo, and timed solving sessions.
 
 ## Run
 
@@ -16,7 +16,7 @@ Three.js 0.170.0 and its addons load through the pinned jsDelivr import map in `
 
 ## UI
 
-The page uses a flat warm-grey studio backdrop, Geist text, and Geist Mono numbers. Desktop has a registry-driven text navigation, a left headline, bottom-left timing and controls, and a cube framed in the right portion of the viewport. Cube and Pyramid are active family buttons; Tiles is the remaining coming-soon entry. Mobile centers the cube above the controls, condenses navigation, and shows the headline only after a solve. The page stays within the viewport and respects the bottom safe area.
+The page uses a flat warm-grey studio backdrop, Geist text, and Geist Mono numbers. Desktop has a registry-driven text navigation, a left headline, bottom-left timing and controls, and a cube framed in the right portion of the viewport. Cube, Pyramid and Tiles are active family buttons. Mobile centers the cube above the controls, condenses navigation, and shows the headline only after a solve. The page stays within the viewport and respects the bottom safe area.
 
 The headline uses 76px type, reduced only when the available desktop height cannot accommodate it above the statistics. Its left column ends at 40% of viewport width minus 16px. Camera view offsets place the cube center at 72% width and 46% height. A conservative bounding sphere (2.56 units for 3×3, scaled by N/3 for other sizes) constrains zoom: its leftmost projected point is at least 46% width plus 16px, leaving a minimum 77.6px gap at 760px width. The initial cube height is approximately 46% of viewport height at the product angle; narrow or unusually tall viewports constrain size by available width. The same bound protects the layout at every orbit angle and through layer turns. Mobile clears the desktop offset and computes a centered view above the controls.
 
@@ -24,7 +24,7 @@ Rendering uses Three.js Neutral tone mapping, exposure 1, sRGB output, a RoomEnv
 
 Scramble arms the timer; the first layer turn starts it. Undo and Reset retain their existing behavior. A timed solve crossfades the headline to the result, changes Scramble to Again, and moves the camera through one full turn around the current screen-vertical axis over 1.8 seconds. Puzzle coordinates stay unchanged. After six seconds without input the camera turns slowly around its current screen-vertical axis; pointer or keyboard input stops it. Reduced motion disables UI entrances, transitions, idle rotation, and the solve orbit. Existing reduced-motion layer turns remain unchanged.
 
-The size switcher sits under the desktop headline and above the mobile timer. Selection is restored from #2, #3, #4, or #pyramid (unknown hashes normalize to #3); switching resets the session and crossfades the size-specific headline over 300ms. Camera distance and zoom limits scale with the bounding radius while cubie size remains 1 and the cube group remains unscaled.
+The size switcher sits under the desktop headline and above the mobile timer. Selection is restored from #2, #3, #4, #pyramid, or #tiles-3 / #tiles-4 / #tiles-5 (#tiles opens 4×4; unknown hashes normalize to #3); switching resets the session and crossfades the size-specific headline over 300ms. Camera distance and zoom limits scale with the bounding radius while cubie size remains 1 and the cube group remains unscaled.
 
 The help button opens a native modal sheet with controls and an Off/On sound toggle. Escape and outside clicks close it, focus stays inside while open, and focus returns to the help button. Sound defaults off and uses quiet synthesized layer clicks and a solve chime. The first user layer move permanently hides the hint for the page session, including across resets and scrambles.
 
@@ -54,6 +54,8 @@ js/puzzles/registry.js          Puzzle descriptors and factories
 js/puzzles/Puzzle.js            Base puzzle lifecycle and input contract
 js/puzzles/cube/CubePuzzle.js    Cube geometry, move queue, gestures, solved detection
 js/puzzles/cube/cubeMath.js      Pure lattice, seeded scramble, and flick/snap math
+js/puzzles/tiles/TilesPuzzle.js  Tray, number textures, slide animations and gestures
+js/puzzles/tiles/tilesMath.js    Pure board, slides, parity, scramble and arrow mapping
 js/ui/hud.js                    Preserved HUD API, timing, counters and headline results
 js/ui/dialogs.js                Modal lifecycle, focus trapping and restoration
 js/ui/sound.js                  Opt-in synthesized Web Audio
@@ -68,16 +70,16 @@ Each turn attaches a layer to one pivot, eases its rotation, then reattaches cub
 1. Create `js/puzzles/<puzzle-id>/<YourPuzzle>.js`. Import and extend `Puzzle` from `../Puzzle.js` (adjust the relative path if needed).
 2. Accept the shared context with `constructor(ctx) { super(ctx); }`. Build scene objects in `mount()`, and remove objects and dispose owned geometries/materials/textures in `dispose()`.
 3. Implement `update(dt)` (seconds), `scramble()`, `reset()`, `undo()`, and `isSolved()`. Keep all animation in `update`; the host already owns the render loop.
-4. Implement `onPointerDown(event, raycaster)`, returning `true` when the puzzle consumes the pointer. Use `onPointerMove` and `onPointerUp` to handle its gesture and cancellation. Empty-space gestures should return `false` so OrbitControls can orbit. Optionally implement `onKeyDown(event)`; ignore modifier shortcuts and call `preventDefault()` only for recognized keys.
+4. Implement `onPointerDown(event, raycaster)`, returning `true` when the puzzle consumes the pointer. Use `onPointerMove` and `onPointerUp` to handle its gesture and cancellation. Empty-space gestures should return `false` so FreeView can turn the view. Optionally implement `onKeyDown(event)`; ignore modifier shortcuts and call `preventDefault()` only for recognized keys.
 5. Use `ctx.hud.reset()`, `scrambling()`, `ready()`, `userMove()`, and `solved()` to manage the session. Update action availability with `setAvailability({ busy, canUndo })`. The host calls `hud.update()` every frame.
 6. Import your class in `registry.js` and append a descriptor with this contract:
 
    ```js
    {
      id: 'pyramid',              // Stable statistics/history key and route for unsized puzzles
-     family: 'pyramid',          // 'cube' | 'pyramid'; one navigation button per family
+     family: 'pyramid',          // 'cube' | 'pyramid' | 'tiles'; one button per family
      navLabel: 'Pyramid',
-     // size: 3,                // Cube only: size switcher and #2 / #3 / #4 routes
+     // size: 3,                // Sized families: cube #N, tiles #tiles-N routes
      headline: { title: 'The Pyramid.', lines: ['Fourteen pieces.', 'Four sides to settle.'] },
      help: [
        { keys: 'U L R B', label: 'Turn corners' },
@@ -87,8 +89,8 @@ Each turn attaches a layer to one pivot, eases its rotation, then reattaches cub
    }
    ```
 
-7. Expose `group` (a Three.js group) and `boundingRadius` (a conservative radius about its origin). The host raycasts the group's children for background gestures, fits the camera from the radius, and shares lighting, contact shadow, idle turntable, double-click view reset and solve orbit. Cube mobile fitting retains its existing size-aware projection; unsized puzzles use their bounding sphere. Optional `floorY` and `shadowScale` place the contact shadow. Keep `active`, `drag`, and `queue` available for host input/sound/idle coordination; queued layer moves have a non-null `layer`.
-8. Navigation, routing, headline and puzzle-specific help come from the descriptor. Shared drag/orbit/reset-view/zoom/undo/sound help stays in the shell. Cube's last selected size is remembered during family switches. The cube size switcher collapses on desktop for Pyramid; mobile retains the same empty 40px slot for the solved headline. Verify switching, disposal, resize, keyboard, pointer cancellation and history isolation.
+7. Expose `group` (a Three.js group) and `boundingRadius` (a conservative radius about its origin). The host raycasts the group's children for background gestures, fits the camera from the radius, and shares lighting, contact shadow, idle turntable, double-click view reset and solve orbit. Cube mobile fitting retains its existing size-aware projection; unsized puzzles use their bounding sphere. Optional `fitVertices` enables silhouette fitting (including rolled mobile views); `defaultView` sets reset orientation. Optional `floorY`, `shadowScale` and `shadowAspect` place the contact shadow. Keep `active`, `drag`, and `queue` available for host input/sound/idle coordination; queued layer moves have a non-null `layer`.
+8. Navigation, routing, headline and puzzle-specific help come from the descriptor. Shared view/reset-view/zoom/undo/sound help stays in the shell; face help is hidden for Tiles. Cube and Tiles remember their last selected sizes during family switches (initially 3 and 4). The family size switcher collapses on desktop for Pyramid; mobile retains the same empty 40px slot for the solved headline. Verify switching, disposal, resize, keyboard, pointer cancellation and history isolation.
 
 ## Pyramid
 
@@ -102,6 +104,20 @@ Pyramid is a three-layer regular tetrahedron of edge length 3, centered at the o
 - Timed solves, bests and history use id `pyramid`; the sheet title is **History · Pyramid**.
 
 `js/puzzles/pyramid/pyramidMath.js` contains dependency-free lattice, layers, tetrahedral rotations, state composition, seeded scramble and drag math. `PyramidPuzzle.js` owns rendering and the animation/input lifecycle. Node tests cover cell/sticker counts, all axis/depth memberships, rotation closure and snapping, order-three and inverse identities, 100 seeded scramble/undo sequences, face counts, gesture selection, flicks, input mapping, cancellation, queue/history/reset behavior and descriptor routing. The lifecycle tests stub scene primitives and do not verify WebGL transforms or appearance.
+
+## Tiles
+
+Tiles is the third and final family: 3×3, 4×4 (default), and 5×5, with ids `tiles-3`, `tiles-4`, and `tiles-5`. `#tiles` normalizes to `#tiles-4`. The solved board reads 1 through N²−1 with the gap at bottom-right. Each size has its own solve history and bests.
+
+The dark rounded plastic tray lies in the XZ plane, with a continuous raised rim and recessed well. Off-white rounded slabs have 0.06-cell gaps and top-only ink numbers. Each number uses a separate CanvasTexture drawn in Geist 500 after `document.fonts.ready`, at twice device pixel density with a minimum 256px texture. The default view is elevated 55 degrees; silhouette fitting preserves mobile clearance as the view tumbles. Lighting, free rotation, zoom, background double-click reset, contact shadow and reduced motion use the existing host behavior.
+
+- Click/tap a tile in the gap's row or column to slide it and every intervening tile one cell toward the gap in about 120ms.
+- Drag a tile toward the gap to move the same group live, clamped to one cell. Release at 50% to commit, or flick forward faster than 0.002 cells/ms once 20% underway. Other releases spring back. Away/perpendicular drags and nonaligned tiles do not turn the view; rim/background drags do. Cancellation, blur and opening a modal return the live slide without counting it.
+- Arrow keys move the tile opposite the gap into it in the arrow's direction: Right moves the tile left of the gap rightwards. Edges ignore unavailable moves. Ctrl/Cmd+Z and Undo reverse the entire last slide, including all intervening tiles.
+- Each tile moved counts once; a three-tile action adds three moves and undo subtracts three. A slide produces one sound click. The existing HUD arms after scrambling, starts timing on the first committed slide, and records timed solves per id.
+- Scramble makes a non-backtracking random walk of 60 / 150 / 250 steps for sizes 3 / 4 / 5, continues if solved, then verifies inversion/blank-row parity. All tiles glide directly to the resulting board together in one 500ms animation. Reset cancels any slide/shuffle and restores reading order.
+
+`tilesMath.js` has no Three.js dependency. Tests cover known odd/even parity cases, single/multi-tile slides and their inverses, every arrow mapping and edge, 900 seeded scrambles, drag thresholds, and the actual puzzle lifecycle with scene primitives stubbed. These tests do not verify WebGL appearance or browser picking; see the Tiles checklist in QA.md.
 
 ## Limitations
 

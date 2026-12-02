@@ -1,5 +1,6 @@
 import { CubePuzzle } from './cube/CubePuzzle.js';
 import { PyramidPuzzle } from './pyramid/PyramidPuzzle.js';
+import { TilesPuzzle } from './tiles/TilesPuzzle.js';
 
 const cubeLines = {
   2: ['Eight pieces.', 'No centers to lean on.'],
@@ -28,7 +29,17 @@ export const puzzles = [
     ],
     create: ctx => new PyramidPuzzle(ctx),
   },
+  ...[3, 4, 5].map(size => ({
+    id: `tiles-${size}`, family: 'tiles', navLabel: 'Tiles', size,
+    headline: { title: 'The Tiles.', lines: [{ 3: 'Eight tiles.', 4: 'Fifteen tiles.', 5: 'Twenty-four tiles.' }[size], 'One empty square.'] },
+    help: [
+      { keys: 'Click a tile', label: 'Slide it' },
+      { keys: 'Drag a tile', label: 'Slide it' },
+      { keys: 'Arrow keys', label: 'Slide into the gap' },
+    ],
+    create: ctx => new TilesPuzzle(ctx, size),
+  })),
 ];
-export const puzzleHash = descriptor => `#${descriptor.size ?? descriptor.id}`;
-export const puzzleForHash = hash => puzzles.find(descriptor => puzzleHash(descriptor) === hash)
+export const puzzleHash = descriptor => `#${descriptor.family === 'cube' ? descriptor.size : descriptor.id}`;
+export const puzzleForHash = hash => puzzles.find(descriptor => puzzleHash(descriptor) === (hash === '#tiles' ? '#tiles-4' : hash))
   ?? puzzles.find(descriptor => descriptor.id === 'cube-3');

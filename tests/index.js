@@ -10,3 +10,5 @@ import './registry.test.mjs';
 import './freeViewMath.test.mjs';
 import './freeViewDrags.test.mjs';
 import './freeView.test.mjs';
+import './tilesMath.test.mjs';
+import './tilesMoves.test.mjs';
