@@ -12,7 +12,7 @@ python -m http.server 8000
 
 Open **http://localhost:8000**. No installation, package manager, or build step is required. Opening the HTML as a `file://` URL is not supported by browser ES module security rules.
 
-Three.js 0.170.0 and its addons load through the pinned jsDelivr import map in `index.html`. The browser needs internet access to that CDN, WebGL, and a modern browser supporting import maps and native `<dialog>`. Geist and Geist Mono load from Google Fonts, with system fallbacks. There are no downloaded images or audio files, dependencies to install, or build steps.
+Three.js 0.170.0 and its addons load through the pinned jsDelivr import map in `index.html`. The browser needs internet access to that CDN, WebGL, and a modern browser supporting import maps and native `<dialog>`. Geist and Geist Mono load from Google Fonts, with system fallbacks. There are no audio files, dependencies to install, or build steps. Local app icons are generated with Pillow.
 
 ## UI
 
@@ -20,7 +20,7 @@ The page uses a flat warm-grey studio backdrop, Geist text, and Geist Mono numbe
 
 The headline uses 76px type, reduced only when the available desktop height cannot accommodate it above the statistics. Its left column ends at 40% of viewport width minus 16px. Camera view offsets place the cube center at 72% width and 46% height. A conservative bounding sphere (2.56 units for 3×3, scaled by N/3 for other sizes) constrains zoom: its leftmost projected point is at least 46% width plus 16px, leaving a minimum 77.6px gap at 760px width. The initial cube height is approximately 46% of viewport height at the product angle; narrow or unusually tall viewports constrain size by available width. The same bound protects the layout at every orbit angle and through layer turns. Mobile clears the desktop offset and computes a centered view above the controls.
 
-Rendering uses Three.js Neutral tone mapping, exposure 1, sRGB output, a RoomEnvironment at intensity 0.8, and one camera-relative upper-left-front white directional key at intensity 1.6, plus a weak bottom fill. A transparent radial canvas texture beneath the cube provides a world-fixed soft contact shadow, fading as the camera approaches and passes below the floor. Body and sticker materials use the specified studio colors and roughness. Device pixel ratio is capped at 2.
+Rendering uses Three.js Neutral tone mapping, exposure 1, sRGB output, a RoomEnvironment at intensity 0.8, and one camera-relative upper-left-front white directional key at intensity 1.6, plus a weak bottom fill. A transparent radial canvas texture beneath the cube provides a world-fixed soft contact shadow, fading as the camera approaches and passes below the floor. Body and sticker materials use the specified studio colors and roughness. Device pixel ratio is capped at 2, or 1.5 when deviceMemory or hardwareConcurrency is at most 4. Rendering pauses while the document is hidden; animations resume without consuming hidden time, while solve timing uses wall-clock time.
 
 Scramble arms the timer; the first layer turn starts it. Undo and Reset retain their existing behavior. A timed solve crossfades the headline to the result, changes Scramble to Again, and moves the camera through one full turn around the world vertical axis over 1.8 seconds. Puzzle coordinates stay unchanged. After six seconds without input the camera turns slowly around its world vertical axis; pointer or keyboard input stops it. Reduced motion disables UI entrances, transitions, idle rotation, and the solve orbit. Existing reduced-motion layer turns remain unchanged.
 
@@ -123,7 +123,7 @@ The dark rounded plastic tray lies in the XZ plane, with a continuous raised rim
 
 - This is a local single-session playground: no saved sessions, solver, or accounts.
 - A drag starts only on an exposed outer surface; background touches turn the view. One layer is selected per drag, and twists are queued serially.
-- Frame rate depends on device/GPU. Pixel ratio is capped at 2 and geometry/materials are shared.
+- Frame rate depends on device/GPU. Pixel ratio is capped at 2 (1.5 on lower-memory/core devices) and geometry/materials are shared.
 - The CDN dependency means a first offline visit cannot load the 3D scene. A visible loading error is shown for failed imports or WebGL initialization.
 
 ## Verification in the development sandbox
@@ -131,7 +131,7 @@ The dark rounded plastic tray lies in the XZ plane, with a continuous raised rim
 Run syntax checks on all JavaScript files with PowerShell:
 
 ```powershell
-Get-ChildItem js -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
+Get-ChildItem -Recurse -File | Where-Object { $_.Extension -in '.js', '.mjs' } | ForEach-Object { node --check $_.FullName }
 ```
 
 Run all dependency-free tests with:
@@ -145,3 +145,18 @@ node --test tests/
 The sandbox cannot load the CDN, so Chrome visual verification remains for the lead. Check 760x560 through 2560x1440 desktop sizes, mobile portrait and landscape, font loading, safe areas, white/yellow separation, focus restoration, reduced motion, and solve/replay. Also check all three sizes, hash restoration, headline crossfades, even-size slice help, inner-layer 4×4 turns, slow drags, flicks in both directions, half-turn undo, zero-turn release, pointer cancellation, and window blur. Interaction regression checks: turn each face four times; undo mixed face/slice moves; reset during scrambling; test face dragging and background orbit; and verify a solved cube remains solved after X/Y/Z rotations.
 
 Pyramid Chrome QA still required: inspect all four faces and sticker gaps, both sides of the default view, mouse/touch axis choice on every piece type, tip vs block turns, fast reversal and cancellation, reset during a turn/scramble, mixed undo, an actual timed solve, history separation and clearing, #pyramid restoration, cube/Pyramid switching, mobile empty/solved 40px slot, contact shadow from underneath, and all viewports listed in QA.md. The sandbox cannot load the CDN, so these visual and end-to-end player checks are not claimed as passing.
+
+
+## App & offline
+
+Install Puzzle Lab through the browser's install action (on iOS, Add to Home Screen). The manifest and root service worker use relative paths and support GitHub Pages under `/puzzle-lab/`. Installed mode adds safe-area clearance without changing the normal browser layout. Touch commits give a short vibration on supported devices, independently of sound; reduced motion disables it.
+
+The first visit requires a network connection. Once service worker installation finishes, all puzzle families/sizes, the app shell, pinned Three.js module graph and Google Fonts are cached for offline launches. Navigation and local app files use stale-while-revalidate; allowed CDN/font requests use cache-first. Installation warms external dependencies because the first page may fetch them before worker control. A failed dependency download prevents installation; revisit online to retry. Browser storage eviction or clearing site data requires another online visit. There is no saved in-progress puzzle session.
+
+Regenerate all PNG icons (4x rendering then Lanczos downsampling) and the matching SVG with `python tools/make_icons.py`. Requires Pillow. The maskable glyph stays inside the central safe circle.
+
+## Releasing
+
+Bump `VERSION` in `sw.js` on **every release**, including shell, module, icon or font changes. Keep `PRECACHE` complete when adding files. Run syntax checks and `node --test tests/`, then complete QA.md section 7 in Chrome, including offline mode and the GitHub Pages subpath.
+
+An updated worker waits while any existing app tab/window is open. It never calls skipWaiting or reloads a running solve. Close all Puzzle Lab tabs and standalone windows, then launch again to activate it. Activation deletes only this app scope's older caches. The lead commits and pushes after browser QA.

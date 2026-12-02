@@ -184,7 +184,7 @@ export class TilesPuzzle extends Puzzle {
     if (this.busy()) return true;
     const result = slide(this.state, this.state.indexOf(tile));
     const first = result.moved[0];
-    this.drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, movedPointer: false,
+    this.drag = { pointerType: event.pointerType, pointerId: event.pointerId, x: event.clientX, y: event.clientY, movedPointer: false,
       result, amount: 0, point: hit.point.clone(),
       direction: first ? this.position(first.to).sub(this.position(first.from)) : null,
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), hit.point),
@@ -213,6 +213,7 @@ export class TilesPuzzle extends Puzzle {
     const velocity = last.time > first.time ? (last.amount - first.amount) / (last.time - first.time) : 0;
     const commit = !cancelled && drag.result.moved.length > 0 && (!drag.movedPointer || commitDrag(drag.amount, velocity));
     this.drag = null;
+    if (commit) this.ctx.onTouchCommit?.(drag.pointerType);
     this.ctx.controls.enabled = true;
     if (drag.result.moved.length) this.animate(commit ? drag.result.state : [...this.state], commit ? 'user' : 'cancel', commit ? drag.result.moved.length : 0);
     else this.syncButtons();

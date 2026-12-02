@@ -100,3 +100,19 @@ test('Pyramid queue waits for live gestures, undo waits for pending user moves, 
   assert.equal(puzzle.drag, null); assert.equal(puzzle.active, null); assert.equal(puzzle.history.length, 0);
   assert.equal(counts.moves, 2);
 });
+
+
+test('pyramidMoves: touch metadata reaches feedback only on a committed gesture', () => {
+  for (const [angle, type, expected] of [[TURN, 'pointerup', 1], [.01, 'pointerup', 0], [TURN, 'pointercancel', 0]]) {
+    const { puzzle } = fixture();
+    const feedback = [];
+    puzzle.ctx.onTouchCommit = type => feedback.push(type);
+    drag(puzzle, angle);
+    puzzle.drag.pointerType = 'touch';
+    puzzle.onPointerUp({ pointerId: 1, type });
+    puzzle.update(1);
+    assert.deepEqual(feedback, expected ? ['touch'] : []);
+    puzzle.undo(); puzzle.update(1);
+    assert.equal(feedback.length, expected);
+  }
+});

@@ -249,7 +249,7 @@ export class PyramidPuzzle extends Puzzle {
     if (face < 0 || !cubie.children.some(sticker => sticker.userData.normal?.clone().applyQuaternion(cubie.quaternion)
       .dot(new THREE.Vector3(...FACE_NORMALS[face])) > .99)) return true;
     this.drag = {
-      pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+      pointerType: event.pointerType, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
       point: hit.point.clone(), localPoint: this.group.worldToLocal(hit.point.clone()), face, cubie,
       samples: [{ distance: 0, time: event.timeStamp }], angle: 0,
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(normal, hit.point),
@@ -309,6 +309,7 @@ export class PyramidPuzzle extends Puzzle {
       if (turns) {
         this.ctx.hud.userMove();
         this.ctx.onDragCommit?.();
+        this.ctx.onTouchCommit?.(drag.pointerType);
       }
     }
     this.drag = null;

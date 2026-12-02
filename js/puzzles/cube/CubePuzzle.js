@@ -221,7 +221,7 @@ export class CubePuzzle extends Puzzle {
     // Only accept an outer surface (not a side wall glimpsed through a gap).
     if (snapCoordinate(cubie.position[majorAxis], this.size) !== faceNormal[majorAxis] * (this.size - 1) / 2) return true;
     this.drag = {
-      pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+      pointerType: event.pointerType, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
       point: hit.point.clone(), normal: faceNormal, cubie, samples: [{ distance: 0, time: event.timeStamp }], angle: 0,
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(faceNormal, hit.point),
     };
@@ -284,6 +284,7 @@ export class CubePuzzle extends Puzzle {
       if (quarters) {
         this.ctx.hud.userMove();
         this.ctx.onDragCommit?.();
+        this.ctx.onTouchCommit?.(drag.pointerType);
       }
     }
     this.drag = null;

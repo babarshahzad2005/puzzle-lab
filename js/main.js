@@ -6,6 +6,7 @@ import { HUD } from './ui/hud.js';
 import { initDialogs, hasDialog } from './ui/dialogs.js';
 import { Sound } from './ui/sound.js';
 import { Stats } from './ui/stats.js';
+import { touchCommit } from './ui/haptics.js';
 import { fitMobileCamera, fitVerticesCamera, shadowOpacity } from './ui/viewMath.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,7 +14,7 @@ initDialogs();
 const sound = new Sound();
 const viewport = document.querySelector('#viewport');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4) ? 1.5 : 2));
 renderer.setClearColor(0xECEAE6, 0);
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1;
@@ -194,7 +195,7 @@ shadow.position.y = -1.52;
 shadow.scale.y = .85;
 scene.add(shadow);
 
-const ctx = { scene, camera, renderer, controls, hud, onDragCommit: () => sound.click() };
+const ctx = { scene, camera, renderer, controls, hud, onDragCommit: () => sound.click(), onTouchCommit: touchCommit };
 const nav = document.querySelector('#puzzle-nav');
 const sizeSwitcher = document.querySelector('#size-switcher');
 function switchPuzzle(descriptor) {
@@ -323,7 +324,7 @@ function fitHeadline() {
 
 function resize() {
   const { width, height } = viewport.getBoundingClientRect();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4) ? 1.5 : 2));
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   const mobile = width < 760;
@@ -396,7 +397,10 @@ function ease(t) {
   return 3 * (1 - u) ** 2 * u * .7 + 3 * (1 - u) * u * u + u ** 3;
 }
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
+let contextLost = false;
+let hiddenAt = null;
+function renderFrame() {
+  if (document.hidden || contextLost) return;
   const dt = Math.min(clock.getDelta(), .1);
   const now = performance.now();
   if (introStart !== null) {
@@ -437,9 +441,26 @@ renderer.setAnimationLoop(() => {
   keyLight.position.set(-3, 7, 5).applyQuaternion(camera.quaternion).add(controls.target);
   keyLight.target.position.copy(controls.target);
   renderer.render(scene, camera);
-});
+}
+function syncVisibility() {
+  if (document.hidden) {
+    hiddenAt ??= performance.now();
+    renderer.setAnimationLoop(null);
+  } else if (!contextLost) {
+    const pause = hiddenAt === null ? 0 : performance.now() - hiddenAt;
+    if (introStart !== null) introStart += pause;
+    lastInteraction += pause;
+    hiddenAt = null;
+    clock.start(); // Discard hidden time for animations, never for the solve clock.
+    hud.update();
+    renderer.setAnimationLoop(renderFrame);
+  }
+}
+document.addEventListener('visibilitychange', syncVisibility);
+syncVisibility();
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();
+  contextLost = true;
   renderer.setAnimationLoop(null);
   const loading = document.querySelector('#loading');
   loading.hidden = false;

@@ -49,3 +49,17 @@ Test as a player, not as a developer: no console tricks count as "the player can
 - [ ] Scramble shows one simultaneous ~500ms shuffle, never individual walk steps; finishes unsolved and Ready. User input during animation cannot corrupt state. Reset during shuffle, drag or settling restores 1…N²−1 and bottom-right gap with no later callbacks changing state.
 - [ ] Pointer cancel/lost capture, window blur, modal opening and family switching during a drag leave no stuck gesture, count or sound. Reduced motion shortens shuffle/slides and disables ambient motion as before.
 - [ ] Actually solve each size after scrambling: first committed slide starts time, each moved tile counts, result freezes once, Again works, and best/history persist separately for tiles-3/4/5 and cube ids. Free play never records a solve; history clear only affects the selected id.
+
+
+## 7. App & offline
+- [ ] Serve from /puzzle-lab/ in Chrome over HTTPS (or localhost). Manifest, start URL, scope, icons and SW stay inside that subpath; no origin-root requests or 404s.
+- [ ] Install on desktop/Android; launch standalone. Check icon sharpness, maskable safe zone, theme/background, title, portrait/landscape, and iOS Add to Home Screen/apple icon.
+- [ ] On a fresh online visit, wait for the worker to finish installation, then disable the network. Reload and use Cube 2/3/4, Pyramid, and Tiles 3/4/5, including families never opened online. Check fonts, numbers, help, history, scramble, undo, reset and solving.
+- [ ] Offline cold launch works after closing all app windows. A first-ever visit without network is not expected to work.
+- [ ] Deploy a VERSION bump while solving: new worker waits, with no reload or interrupted move. Close ALL app tabs/standalone windows and reopen; new worker activates, old Puzzle Lab caches disappear, other apps' caches remain intact.
+- [ ] Cached navigation/app files render immediately and refresh in the background; CDN/fonts use cache-first. Failed network refreshes still serve cached content.
+- [ ] Real supported Android touch: one 8ms vibration on a committed cube/pyramid turn or tile slide (including a multi-tile slide). None on drag motion, zero/cancelled gestures, mouse, pen, keyboard, scramble or undo. Sound toggle has no effect; reduced motion disables haptics. iOS/unsupported vibration is silent.
+- [ ] Background during a turn, solve, idle orbit and view reset. Rendering stops while hidden; animations resume without jumping; timer immediately shows actual elapsed wall-clock time and freezes correctly on solve. Repeat after device sleep and WebGL context loss.
+- [ ] DPR stays at most 2, or 1.5 when deviceMemory <= 4 or hardwareConcurrency <= 4. Check both initial load and resize.
+- [ ] Notched standalone phone: nav, controls and help clear all safe areas in portrait and landscape; ordinary browser layout is unchanged. Coarse-pointer targets are at least 44px without visual enlargement or overlapping neighboring actions.
+- [ ] Canvas gestures do not select text, show callouts, double-tap zoom the page, pull to refresh or overscroll; buttons remain easy to tap, and native dialogs/keyboard focus still work.

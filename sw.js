@@ -1,0 +1,123 @@
+// Bump on EVERY release. Waiting workers activate only after all app windows close.
+const VERSION = 'v2';
+const PREFIX = `puzzle-lab:${self.registration.scope}:`;
+const CACHE = `${PREFIX}${VERSION}`;
+const PRECACHE = [
+  './index.html',
+  './css/style.css',
+  './js/main.js',
+  './js/puzzles/Puzzle.js',
+  './js/puzzles/registry.js',
+  './js/puzzles/cube/CubePuzzle.js',
+  './js/puzzles/cube/cubeMath.js',
+  './js/puzzles/pyramid/PyramidPuzzle.js',
+  './js/puzzles/pyramid/pyramidMath.js',
+  './js/puzzles/tiles/TilesPuzzle.js',
+  './js/puzzles/tiles/tilesMath.js',
+  './js/stats/statsMath.js',
+  './js/stats/store.js',
+  './js/ui/dialogs.js',
+  './js/ui/haptics.js',
+  './js/ui/hud.js',
+  './js/ui/orbitView.js',
+  './js/ui/orbitViewMath.js',
+  './js/ui/sound.js',
+  './js/ui/stats.js',
+  './js/ui/viewMath.js',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-32.png',
+  './icons/favicon.svg',
+];
+const EXTERNAL_HOSTS = new Set(['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com']);
+const shellURLs = new Set(PRECACHE.map(path => new URL(path, self.registration.scope).href));
+
+async function storeFetch(cache, request) {
+  const response = await fetch(request);
+  if (response.ok || response.type === 'opaque') await cache.put(request, response.clone());
+  return response;
+}
+
+// The first page loads before SW control. Warm its entire pinned module graph
+// (including addon dependencies) and font files, not just resources it requests later.
+async function warmExternal(cache, html) {
+  const imports = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  const seen = new Set();
+  async function module(url) {
+    if (seen.has(url)) return;
+    seen.add(url);
+    if (!EXTERNAL_HOSTS.has(new URL(url).hostname)) throw new Error('Unexpected module host');
+    const response = await storeFetch(cache, new Request(url, { mode: 'cors' }));
+    if (!response.ok) throw new Error(`Offline dependency unavailable: ${url}`);
+    const source = await response.text();
+    // Only real static import/export statements at line start (not text inside code or comments).
+    const dependencies = [...source.matchAll(/^\s*(?:import|export)\b[^'";]*?(?:from\s*)?['"]([^'"]+)['"]/gm)];
+    await Promise.all(dependencies.map(([, specifier]) => {
+      const mapped = imports[specifier] ?? (specifier.startsWith('three/addons/')
+        ? imports['three/addons/'] + specifier.slice('three/addons/'.length) : new URL(specifier, url).href);
+      return module(mapped);
+    }));
+  }
+  const localSources = await Promise.all(PRECACHE.filter(path => path.endsWith('.js')).map(async path =>
+    (await cache.match(new URL(path, self.registration.scope))).text()));
+  const roots = new Set([imports.three]);
+  for (const source of localSources) for (const [, addon] of source.matchAll(/from\s*['"]three\/addons\/([^'"]+)['"]/g)) {
+    roots.add(imports['three/addons/'] + addon);
+  }
+  await Promise.all([...roots].map(module));
+  const fontCSS = html.match(/href="(https:\/\/fonts.googleapis.com\/[^\"]+)"/)[1].replaceAll('&amp;', '&');
+  const cssResponse = await storeFetch(cache, new Request(fontCSS, { mode: 'cors' }));
+  if (!cssResponse.ok) throw new Error('Offline fonts unavailable');
+  const css = await cssResponse.text();
+  await Promise.all([...css.matchAll(/url\((https:\/\/fonts.gstatic.com\/[^)]+)\)/g)].map(([, url]) =>
+    storeFetch(cache, new Request(url, { mode: 'cors' })).then(response => {
+      if (!response.ok) throw new Error('Offline font unavailable');
+    })));
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(PRECACHE.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' })));
+    const html = await (await cache.match(new URL('./index.html', self.registration.scope))).text();
+    await warmExternal(cache, html);
+    // Deliberately no skipWaiting or page reload: never interrupt an open solve.
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    await Promise.all((await caches.keys()).filter(key => key.startsWith(PREFIX) && key !== CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  const scope = new URL(self.registration.scope);
+  if (url.origin !== scope.origin) {
+    if (url.protocol !== 'https:' || !EXTERNAL_HOSTS.has(url.hostname)) return;
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      return await cache.match(request) || storeFetch(cache, request);
+    })());
+    return;
+  }
+  if (!url.pathname.startsWith(scope.pathname)) return;
+  const navigation = request.mode === 'navigate';
+  const key = navigation ? new URL('./index.html', scope).href : request.url;
+  if (!navigation && !shellURLs.has(key)) return;
+  // Start refresh immediately and keep it alive even after serving cached bytes.
+  const refreshed = caches.open(CACHE).then(cache => storeFetch(cache,
+    new Request(navigation ? key : request, { cache: 'no-cache' })));
+  event.waitUntil(refreshed.catch(() => {}));
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    return await cache.match(key) || refreshed;
+  })());
+});

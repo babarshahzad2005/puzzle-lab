@@ -32,7 +32,9 @@ doc.querySelectorAll = selector => selector === 'dialog' ? dialogs : [];
 doc.activeElement = nodes.scramble;
 globalThis.document = doc;
 let time = 0;
-Object.defineProperty(globalThis, 'performance', { value: { now: () => time }, configurable: true });
+const realDateNow = Date.now;
+Date.now = () => time;
+test.after(() => { Date.now = realDateNow; });
 
 test('HUD preserves free play, arming, elapsed timing, solve freeze and replay', () => {
   const hud = new HUD();

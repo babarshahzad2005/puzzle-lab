@@ -39,7 +39,7 @@ export class HUD {
     document.querySelector('#hint').classList.add('used');
     if (!this.armed) this.status.textContent = 'Free play';
     if (this.armed && this.startedAt === null) {
-      this.startedAt = performance.now();
+      this.startedAt = Date.now();
       this.status.textContent = 'Solving';
     }
     this.setMoves(this.moves + 1);
@@ -58,7 +58,7 @@ export class HUD {
   }
   solved() {
     if (!this.armed || this.startedAt === null) return;
-    this.elapsed = performance.now() - this.startedAt;
+    this.elapsed = Date.now() - this.startedAt;
     this.startedAt = null;
     this.armed = false;
     this.update();
@@ -74,7 +74,7 @@ export class HUD {
     return `${String(Math.floor(tenths / 600)).padStart(2, '0')}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
   }
   update() {
-    const value = this.format(this.startedAt === null ? this.elapsed : performance.now() - this.startedAt);
+    const value = this.format(this.startedAt === null ? this.elapsed : Date.now() - this.startedAt);
     if (this.timer.textContent !== value) this.timer.textContent = value;
   }
   setAvailability({ busy, canUndo }) {

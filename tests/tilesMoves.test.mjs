@@ -100,3 +100,17 @@ test('Tiles tray silhouette fits mobile bounds at arbitrary orientations and all
     }
   }
 });
+
+
+test('Tiles touch multi-slide gives one commit callback, cancellation and undo give none', () => {
+  for (const type of ['pointerup', 'pointercancel']) {
+    const { puzzle } = fixture();
+    const feedback = [];
+    puzzle.ctx.onTouchCommit = type => feedback.push(type);
+    start(puzzle, 13); puzzle.drag.pointerType = 'touch';
+    puzzle.onPointerUp(event(type)); puzzle.update(1);
+    assert.deepEqual(feedback, type === 'pointerup' ? ['touch'] : []);
+    puzzle.undo(); puzzle.update(1);
+    assert.equal(feedback.length, type === 'pointerup' ? 1 : 0);
+  }
+});

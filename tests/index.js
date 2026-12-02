@@ -12,3 +12,4 @@ import './orbitViewDrags.test.mjs';
 import './orbitView.test.mjs';
 import './tilesMath.test.mjs';
 import './tilesMoves.test.mjs';
+import './pwa.test.mjs';

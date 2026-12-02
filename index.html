@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#ECEAE6">
   <meta name="description" content="Puzzle Lab. Interactive cubes, Pyramid and sliding tiles.">
   <title>Puzzle Lab</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Puzzle Lab">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" sizes="180x180">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400&amp;display=swap" rel="stylesheet">
@@ -59,6 +66,11 @@
   </dialog>
   <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>
   <script type="module">
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline setup failed:', error));
+    }
+    document.documentElement.classList.toggle('standalone',
+      matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
     import('./js/main.js').catch(error => {
       console.error(error);
       const loading = document.querySelector('#loading');

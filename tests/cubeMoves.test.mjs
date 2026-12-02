@@ -104,3 +104,19 @@ test('notation maps to indexed outer layers; even cubes ignore slices', () => {
     assert.ok(cube.queue.slice(-3).every(move => move.layer === null && move.turns === 1));
   }
 });
+
+
+test('cubeMoves: touch metadata reaches feedback only on a committed gesture', () => {
+  for (const [angle, type, expected] of [[Math.PI / 2, 'pointerup', 1], [.01, 'pointerup', 0], [Math.PI / 2, 'pointercancel', 0]]) {
+    const { cube } = fixture();
+    const feedback = [];
+    cube.ctx.onTouchCommit = type => feedback.push(type);
+    drag(cube, angle);
+    cube.drag.pointerType = 'touch';
+    cube.onPointerUp({ pointerId: 1, type });
+    cube.update(1);
+    assert.deepEqual(feedback, expected ? ['touch'] : []);
+    cube.undo(); cube.update(1);
+    assert.equal(feedback.length, expected);
+  }
+});
