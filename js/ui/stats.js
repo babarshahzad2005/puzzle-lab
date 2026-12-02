@@ -25,7 +25,7 @@ export class Stats {
   select(descriptor) {
     if (this.dialog.open) closeDialog(this.dialog);
     this.id = descriptor.id;
-    this.size = `${descriptor.size}\u00d7${descriptor.size}`;
+    this.size = descriptor.size ? `${descriptor.size}\u00d7${descriptor.size}` : descriptor.navLabel;
     this.endMoment();
   }
   endMoment() {

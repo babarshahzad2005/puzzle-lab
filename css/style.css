@@ -105,3 +105,13 @@ body.loaded #viewport canvas { animation: cube-entrance 800ms var(--ease) both; 
 @media (width < 760px) {
   #size-switcher { margin: 0 0 20px; }
 }
+
+#puzzle-nav button { color: var(--ink-2); }
+#puzzle-nav button:hover, #puzzle-nav button[aria-pressed="true"] { color: var(--ink); }
+#puzzle-help .help-row:last-child { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+body[data-family="pyramid"] #size-switcher { display: none; }
+@media (width < 760px) {
+  #puzzle-nav button + button::before { content: '\00b7'; color: var(--ink-3); display: inline-block; margin-right: 6px; }
+  body[data-family="pyramid"] #size-switcher { display: block; height: 20px; visibility: hidden; }
+  body[data-family="pyramid"] #size-switcher button { display: none; }
+}

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ECEAE6">
-  <meta name="description" content="Puzzle Lab. An interactive cube puzzle.">
+  <meta name="description" content="Puzzle Lab. Interactive twisty puzzles.">
   <title>Puzzle Lab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,9 +23,9 @@
     <nav id="puzzle-nav" aria-label="Puzzles"></nav>
   </header>
   <main>
-    <section id="viewport" aria-label="Interactive 3D puzzle"><div id="loading" role="status">Loading cube&hellip;</div></section>
+    <section id="viewport" aria-label="Interactive 3D puzzle"><div id="loading" role="status">Loading puzzle&hellip;</div></section>
     <div class="headline" aria-live="polite">
-      <div class="headline-copy" id="default-headline"><h1>The Cube.</h1><p><span>Twenty-six pieces.</span><span>One way home.</span></p></div>
+      <div class="headline-copy" id="default-headline"><h1></h1><p></p></div>
       <div class="headline-copy result" id="result-headline" aria-hidden="true"><h1>Solved.</h1><p id="solved-detail"></p></div>
     </div>
     <nav id="size-switcher" aria-label="Cube size"></nav>
@@ -48,10 +48,7 @@
     <div class="help-row"><span>Drag background</span><span>Look around</span></div>
     <div class="help-row"><span>Double-click background</span><span>Reset view</span></div>
     <div class="help-row"><span>Scroll</span><span>Zoom</span></div>
-    <div class="help-row"><span class="number">U D L R F B</span><span>Turn faces</span></div>
-    <div class="help-row"><span class="number">Shift + key</span><span>Reverse</span></div>
-    <div class="help-row" id="slice-help"><span class="number">M E S</span><span>Slices</span></div>
-    <div class="help-row"><span class="number">X Y Z</span><span>Rotate cube</span></div>
+    <div id="puzzle-help"></div>
     <div class="help-row"><span class="number">Ctrl Z</span><span>Undo</span></div>
     <div class="help-row"><span>Sound</span><button id="sound" aria-label="Enable sound" aria-pressed="false">Off</button></div>
   </dialog>

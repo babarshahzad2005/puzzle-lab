@@ -4,3 +4,6 @@ import './cubeMoves.test.mjs';
 import './ui.test.mjs';
 import './viewMath.test.mjs';
 import './stats.test.mjs';
+import './pyramidMath.test.mjs';
+import './pyramidMoves.test.mjs';
+import './registry.test.mjs';

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { puzzles } from './puzzles/registry.js';
+import { puzzles, puzzleHash, puzzleForHash } from './puzzles/registry.js';
 import { HUD } from './ui/hud.js';
 import { initDialogs, hasDialog } from './ui/dialogs.js';
 import { Sound } from './ui/sound.js';
 import { Stats } from './ui/stats.js';
-import { fitMobileCamera, shadowOpacity } from './ui/viewMath.js';
+import { fitMobileCamera, fitVerticesCamera, shadowOpacity } from './ui/viewMath.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 initDialogs();
@@ -21,7 +21,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = false;
 const canvas = renderer.domElement;
 canvas.tabIndex = 0;
-canvas.setAttribute('aria-label', 'Cube puzzle. Drag a face to turn; drag the background to orbit. Use U D L R F B keys, with Shift to reverse.');
+canvas.setAttribute('aria-label', 'Interactive puzzle');
 viewport.prepend(canvas);
 
 const scene = new THREE.Scene();
@@ -31,6 +31,8 @@ const hud = new HUD();
 const stats = new Stats();
 hud.onSolve = solve => stats.record(solve);
 let currentPuzzle;
+let currentDescriptor;
+let lastCube = puzzles.find(descriptor => descriptor.id === 'cube-3');
 let controls;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -44,6 +46,7 @@ let fittedDistance = 19;
 let mobileFit = null;
 let backgroundTap = null;
 let previousTap = null;
+let silhouetteFit = null;
 
 function interact() {
   lastInteraction = performance.now();
@@ -76,8 +79,8 @@ canvas.addEventListener('pointerdown', event => {
   if (capturedPointers.size) { event.stopImmediatePropagation(); return; }
   cast(event);
   currentPuzzle?.group.updateMatrixWorld(true);
-  const onCube = currentPuzzle && raycaster.intersectObjects(currentPuzzle.cubies, true).length > 0;
-  if (onCube || activePointers.size !== 1 || event.button !== 0) {
+  const onPuzzle = currentPuzzle && raycaster.intersectObjects(currentPuzzle.group.children, true).length > 0;
+  if (onPuzzle || activePointers.size !== 1 || event.button !== 0) {
     backgroundTap = previousTap = null;
   } else {
     backgroundTap = { id: event.pointerId, x: event.clientX, y: event.clientY, start: performance.now(), type: event.pointerType };
@@ -103,9 +106,9 @@ function release(event) {
     backgroundTap = null;
     cast(event);
     currentPuzzle?.group.updateMatrixWorld(true);
-    const onCube = currentPuzzle && raycaster.intersectObjects(currentPuzzle.cubies, true).length > 0;
+    const onPuzzle = currentPuzzle && raycaster.intersectObjects(currentPuzzle.group.children, true).length > 0;
     const now = performance.now();
-    if (event.type === 'pointerup' && !onCube && now - tap.start < 300 && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= 6) {
+    if (event.type === 'pointerup' && !onPuzzle && now - tap.start < 300 && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= 6) {
       if (previousTap && previousTap.type === tap.type && now - previousTap.end < 350 && Math.hypot(tap.x - previousTap.x, tap.y - previousTap.y) < 24) {
         previousTap = null;
         resetView();
@@ -154,10 +157,12 @@ function resetView() {
   controls.enableDamping = false;
   controls.update();
   const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-  const defaultDistance = mobileFit ? fitMobileCamera({ ...mobileFit, direction: [6, 5, 7] }) : fittedDistance;
+  const defaultView = currentPuzzle.defaultView ?? [6, 5, 7];
+  const defaultDistance = silhouetteFit ? fitVerticesCamera({ ...silhouetteFit, direction: defaultView }).distance
+    : mobileFit ? fitMobileCamera({ ...mobileFit, direction: defaultView }) : fittedDistance;
   controls.minDistance = Math.min(controls.minDistance, defaultDistance);
   controls.maxDistance = Math.max(controls.maxDistance, defaultDistance);
-  const to = new THREE.Spherical().setFromVector3(new THREE.Vector3(6, 5, 7).normalize().multiplyScalar(defaultDistance));
+  const to = new THREE.Spherical().setFromVector3(new THREE.Vector3(...defaultView).normalize().multiplyScalar(defaultDistance));
   to.theta = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
   if (reducedMotion.matches) {
     camera.position.setFromSpherical(to).add(controls.target);
@@ -200,13 +205,9 @@ scene.add(shadow);
 const ctx = { scene, camera, renderer, controls, hud, onDragCommit: () => sound.click() };
 const nav = document.querySelector('#puzzle-nav');
 const sizeSwitcher = document.querySelector('#size-switcher');
-const headlines = {
-  2: 'Eight pieces. No centers to lean on.',
-  3: 'Twenty-six pieces. One way home.',
-  4: 'Fifty-six pieces. No fixed center.',
-};
 function switchPuzzle(descriptor) {
-  if (currentPuzzle?.size === descriptor.size) return;
+  history.replaceState(null, '', puzzleHash(descriptor));
+  if (currentDescriptor?.id === descriptor.id) return;
   document.querySelectorAll('.size-outgoing').forEach(node => node.remove());
   const copy = document.querySelector('#default-headline');
   copy.getAnimations().forEach(animation => animation.cancel());
@@ -216,19 +217,38 @@ function switchPuzzle(descriptor) {
   currentPuzzle?.dispose();
   controls.reset();
   hud.reset();
+  currentDescriptor = descriptor;
+  if (descriptor.family === 'cube') lastCube = descriptor;
+  document.body.dataset.family = descriptor.family;
   currentPuzzle = descriptor.create(ctx);
   currentPuzzle.mount();
+  if (currentPuzzle.defaultView) camera.position.set(...currentPuzzle.defaultView).normalize().multiplyScalar(19);
   stats.select(descriptor);
-  copy.querySelector('p').replaceChildren(...headlines[descriptor.size].match(/[^.]+\./g).map(sentence => {
+  copy.querySelector('h1').textContent = descriptor.headline.title;
+  copy.querySelector('p').replaceChildren(...descriptor.headline.lines.map(sentence => {
     const line = document.createElement('span');
     line.textContent = sentence.trim();
     return line;
   }));
-  document.querySelector('#slice-help').hidden = descriptor.size % 2 === 0;
+  const help = descriptor.help.filter(row => !row.when || row.when(descriptor));
+  document.querySelector('#puzzle-help').replaceChildren(...help.map(row => {
+    const element = document.createElement('div');
+    element.className = 'help-row';
+    const keys = document.createElement('span');
+    keys.className = 'number';
+    keys.textContent = row.keys;
+    const label = document.createElement('span');
+    label.textContent = row.label;
+    element.append(keys, label);
+    return element;
+  }));
+  canvas.setAttribute('aria-label', `${descriptor.navLabel} puzzle. Drag a face to turn; drag background to orbit. ${help.map(row => `${row.keys}: ${row.label}`).join('. ')}.`);
+  sizeSwitcher.setAttribute('aria-hidden', String(descriptor.family !== 'cube'));
+  for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.family === descriptor.family));
   for (const button of sizeSwitcher.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.id === descriptor.id));
-  history.replaceState(null, '', `#${descriptor.size}`);
-  shadow.position.y = -descriptor.size / 2 - .02;
-  shadow.scale.set(descriptor.size / 3, .85 * descriptor.size / 3, 1);
+  shadow.position.y = currentPuzzle.floorY ?? -descriptor.size / 2 - .02;
+  const shadowScale = currentPuzzle.shadowScale ?? descriptor.size / 3;
+  shadow.scale.set(shadowScale, (currentPuzzle.shadowAspect ?? .85) * shadowScale, 1);
   resize();
   if (outgoing) {
     outgoing.removeAttribute('id');
@@ -241,23 +261,24 @@ function switchPuzzle(descriptor) {
     copy.animate([{ opacity: 0 }, { opacity: 1 }], options);
   }
 }
-const cubeNav = document.createElement('button');
-cubeNav.textContent = 'Cube';
-cubeNav.setAttribute('aria-pressed', 'true');
-nav.append(cubeNav);
-for (const descriptor of puzzles) {
+for (const family of [...new Set(puzzles.map(descriptor => descriptor.family))]) {
+  const descriptor = puzzles.find(item => item.family === family);
+  const button = document.createElement('button');
+  button.textContent = descriptor.navLabel;
+  button.dataset.family = family;
+  button.addEventListener('click', () => switchPuzzle(family === 'cube' ? lastCube : descriptor));
+  nav.append(button);
+}
+for (const descriptor of puzzles.filter(item => item.family === 'cube')) {
   const button = document.createElement('button');
   button.dataset.id = descriptor.id;
   button.textContent = `${descriptor.size}\u00d7${descriptor.size}`;
   button.addEventListener('click', () => switchPuzzle(descriptor));
   sizeSwitcher.append(button);
 }
-function restoreSize() {
-  const size = /^#[234]$/.test(location.hash) ? Number(location.hash.slice(1)) : 3;
-  switchPuzzle(puzzles.find(descriptor => descriptor.size === size));
-}
+function restoreSize() { switchPuzzle(puzzleForHash(location.hash)); }
 window.addEventListener('hashchange', restoreSize);
-const SOON = ['Pyramid', 'Tiles'];
+const SOON = ['Tiles'];
 for (const name of SOON) {
   const item = document.createElement('span');
   item.className = 'soon-item';
@@ -317,7 +338,7 @@ function fitHeadline() {
     headline.style.fontSize = '76px';
     const copy = document.querySelector('#default-headline');
     let size = 76;
-    const available = Math.max(40, bottom.top - height * .24 - 24 - sizeSwitcher.offsetHeight - 20);
+    const available = Math.max(40, bottom.top - height * .24 - 24 - sizeSwitcher.offsetHeight - (currentDescriptor.family === 'cube' ? 20 : 0));
     while ((copy.scrollHeight > available || Math.max(copy.scrollWidth, document.querySelector('#result-headline').scrollWidth) > headline.clientWidth) && size > 16) {
       headline.style.fontSize = `${--size}px`;
     }
@@ -357,7 +378,7 @@ function resize() {
     radius = Math.max(1, Math.min((floor - top) / 2, width * .39));
     maxRadius = radius;
   }
-  // Scale the reference bounding sphere with N; never scale the cube group.
+  // Each puzzle supplies its bounding sphere; never scale the puzzle group.
   // Projected sphere radius = focalPixels * R / sqrt(distance^2 - R^2).
   // Desktop left edge is always >= .46W + 16, text ends at .40W - 16.
   const focalPixels = height / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
@@ -365,10 +386,18 @@ function resize() {
   const direction = camera.position.clone().sub(controls.target).normalize();
   mobileFit = mobile ? {
     width, height, freeHeight: Math.max(1, switcherTop - document.querySelector('.site-header').getBoundingClientRect().bottom - 32),
-    size: currentPuzzle.size,
+    size: currentPuzzle.size, boundingRadius: currentPuzzle.boundingRadius,
   } : null;
   fittedDistance = mobileFit ? fitMobileCamera({ ...mobileFit, direction: direction.toArray() }) : distanceForRadius(radius);
+  silhouetteFit = currentPuzzle.fitVertices ? {
+    vertices: currentPuzzle.fitVertices, focal: focalPixels,
+    width: mobile ? width * .78 : radius * 1.6,
+    height: mobile ? mobileFit.freeHeight : radius * 1.6,
+    centerX, centerY, viewportWidth: width, viewportHeight: height, mobile,
+  } : null;
+  if (silhouetteFit) fittedDistance = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray() }).distance;
   controls.minDistance = mobile ? fittedDistance : distanceForRadius(maxRadius);
+  if (silhouetteFit) controls.minDistance = fittedDistance;
   controls.maxDistance = fittedDistance * 1.35;
   camera.position.copy(direction).multiplyScalar(fittedDistance).add(controls.target);
   camera.clearViewOffset();
@@ -423,6 +452,18 @@ renderer.setAnimationLoop(() => {
     if (t === 1) { solveOrbit = null; lastInteraction = now; }
   }
   if (controls.enabled) controls.update(dt);
+  if (silhouetteFit) {
+    const direction = camera.position.clone().sub(controls.target).normalize();
+    const fit = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(),
+      distance: silhouetteFit.mobile && !viewReset ? undefined : camera.position.distanceTo(controls.target) });
+    if (silhouetteFit.mobile && !viewReset) {
+      camera.position.copy(direction).multiplyScalar(fit.distance).add(controls.target);
+      controls.minDistance = fit.distance;
+      controls.maxDistance = fit.distance * 1.35;
+    }
+    const { viewportWidth: w, viewportHeight: h, centerX: x, centerY: y } = silhouetteFit;
+    camera.setViewOffset(w, h, w / 2 - x + fit.x, h / 2 - y - fit.y, w, h);
+  }
   // Observe the queue without changing game behavior; one quiet click per layer.
   const beginningTurn = !currentPuzzle?.active && !currentPuzzle?.drag && currentPuzzle?.queue?.length && currentPuzzle.queue[0].layer !== null;
   if (beginningTurn) sound.click();

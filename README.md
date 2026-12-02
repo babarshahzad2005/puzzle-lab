@@ -1,6 +1,6 @@
 # Puzzle Lab
 
-A static, modular 3D puzzle playground with 2×2, 3×3, and 4×4 cubes: 8, 26, and 56 surface cubies and 24, 54, and 96 stickers respectively. Includes live mouse/touch layer dragging, keyboard turns, scramble, undo, and timed solving sessions.
+A static, modular 3D puzzle playground with Pyramid and 2×2, 3×3, and 4×4 cubes. The cubes have 8, 26, and 56 surface cubies and 24, 54, and 96 stickers respectively. Pyramid has 14 visible pieces and 36 stickers. Includes live mouse/touch layer dragging, keyboard turns, scramble, undo, and timed solving sessions.
 
 ## Run
 
@@ -16,7 +16,7 @@ Three.js 0.170.0 and its addons load through the pinned jsDelivr import map in `
 
 ## UI
 
-The page uses a flat warm-grey studio backdrop, Geist text, and Geist Mono numbers. Desktop has a registry-driven text navigation, a left headline, bottom-left timing and controls, and a cube framed in the right portion of the viewport. Pyramid and Tiles are static coming-soon entries. Mobile centers the cube above the controls, condenses navigation, and shows the headline only after a solve. The page stays within the viewport and respects the bottom safe area.
+The page uses a flat warm-grey studio backdrop, Geist text, and Geist Mono numbers. Desktop has a registry-driven text navigation, a left headline, bottom-left timing and controls, and a cube framed in the right portion of the viewport. Cube and Pyramid are active family buttons; Tiles is the remaining coming-soon entry. Mobile centers the cube above the controls, condenses navigation, and shows the headline only after a solve. The page stays within the viewport and respects the bottom safe area.
 
 The headline uses 76px type, reduced only when the available desktop height cannot accommodate it above the statistics. Its left column ends at 40% of viewport width minus 16px. Camera view offsets place the cube center at 72% width and 46% height. A conservative bounding sphere (2.56 units for 3×3, scaled by N/3 for other sizes) constrains zoom: its leftmost projected point is at least 46% width plus 16px, leaving a minimum 77.6px gap at 760px width. The initial cube height is approximately 46% of viewport height at the product angle; narrow or unusually tall viewports constrain size by available width. The same bound protects the layout at every orbit angle and through layer turns. Mobile clears the desktop offset and computes a centered view above the controls.
 
@@ -24,13 +24,13 @@ Rendering uses Three.js Neutral tone mapping, exposure 1, sRGB output, a RoomEnv
 
 Scramble arms the timer; the first layer turn starts it. Undo and Reset retain their existing behavior. A timed solve crossfades the headline to the result, changes Scramble to Again, and moves the camera through one full azimuth orbit over 1.8 seconds. Puzzle coordinates stay unchanged. After six seconds without input the camera turns at speed 0.6; pointer or keyboard input stops it. Reduced motion disables UI entrances, transitions, idle rotation, and the solve orbit. Existing reduced-motion layer turns remain unchanged.
 
-The size switcher sits under the desktop headline and above the mobile timer. Selection is restored from #2, #3, or #4 (default 3); switching resets the session and crossfades the size-specific headline over 300ms. Camera distance and zoom limits scale with the bounding radius while cubie size remains 1 and the cube group remains unscaled.
+The size switcher sits under the desktop headline and above the mobile timer. Selection is restored from #2, #3, #4, or #pyramid (unknown hashes normalize to #3); switching resets the session and crossfades the size-specific headline over 300ms. Camera distance and zoom limits scale with the bounding radius while cubie size remains 1 and the cube group remains unscaled.
 
 The help button opens a native modal sheet with controls and an Off/On sound toggle. Escape and outside clicks close it, focus stays inside while open, and focus returns to the help button. Sound defaults off and uses quiet synthesized layer clicks and a solve chime. The first user layer move permanently hides the hint for the page session, including across resets and scrambles.
 
 ## Personal bests
 
-Timed solves after a scramble are saved locally per cube size (up to 100); free play is never recorded. Below the session line, Best shows the fastest saved solve and Avg of 5 drops the fastest and slowest of the latest five, averaging the middle three. Times truncate to tenths. Select this line to open the latest 20 solves and clear just the current size with an inline confirmation. A new best appears in the solved headline, or briefly in the mobile stats line. Storage failures are silent; history stays on this browser and device.
+Timed solves after a scramble are saved locally per puzzle id (up to 100); free play is never recorded. Below the session line, Best shows the fastest saved solve and Avg of 5 drops the fastest and slowest of the latest five, averaging the middle three. Times truncate to tenths. Select this line to open the latest 20 solves and clear just the current puzzle with an inline confirmation. A new best appears in the solved headline, or briefly in the mobile stats line. Storage failures are silent; history stays on this browser and device.
 
 ## Play
 
@@ -68,14 +68,38 @@ Each turn attaches a layer to one pivot, eases its rotation, then reattaches cub
 3. Implement `update(dt)` (seconds), `scramble()`, `reset()`, `undo()`, and `isSolved()`. Keep all animation in `update`; the host already owns the render loop.
 4. Implement `onPointerDown(event, raycaster)`, returning `true` when the puzzle consumes the pointer. Use `onPointerMove` and `onPointerUp` to handle its gesture and cancellation. Empty-space gestures should return `false` so OrbitControls can orbit. Optionally implement `onKeyDown(event)`; ignore modifier shortcuts and call `preventDefault()` only for recognized keys.
 5. Use `ctx.hud.reset()`, `scrambling()`, `ready()`, `userMove()`, and `solved()` to manage the session. Update action availability with `setAvailability({ busy, canUndo })`. The host calls `hud.update()` every frame.
-6. Import your class in `registry.js` and append a descriptor:
+6. Import your class in `registry.js` and append a descriptor with this contract:
 
    ```js
-   { id: 'your-puzzle', name: 'Your puzzle', description: 'A short description.',
-     create: ctx => new YourPuzzle(ctx) }
+   {
+     id: 'pyramid',              // Stable statistics/history key and route for unsized puzzles
+     family: 'pyramid',          // 'cube' | 'pyramid'; one navigation button per family
+     navLabel: 'Pyramid',
+     // size: 3,                // Cube only: size switcher and #2 / #3 / #4 routes
+     headline: { title: 'The Pyramid.', lines: ['Fourteen pieces.', 'Four sides to settle.'] },
+     help: [
+       { keys: 'U L R B', label: 'Turn corners' },
+       // Optional when(descriptor) predicate controls whether a row appears.
+     ],
+     create: ctx => new PyramidPuzzle(ctx),
+   }
    ```
 
-7. Reload. Wire the descriptor into the host navigation (cube sizes currently share one Cube nav item and a dedicated size switcher). Check switching both ways, disposal, resizing, keyboard input, and pointer cancellation on touch devices. Adjust puzzle-specific help text and the canvas accessibility label if the new puzzle has different controls.
+7. Expose `group` (a Three.js group) and `boundingRadius` (a conservative radius about its origin). The host raycasts the group's children for background gestures, fits the camera from the radius, and shares lighting, contact shadow, idle turntable, double-click view reset and solve orbit. Cube mobile fitting retains its existing size-aware projection; unsized puzzles use their bounding sphere. Optional `floorY` and `shadowScale` place the contact shadow. Keep `active`, `drag`, and `queue` available for host input/sound/idle coordination; queued layer moves have a non-null `layer`.
+8. Navigation, routing, headline and puzzle-specific help come from the descriptor. Shared drag/orbit/reset-view/zoom/undo/sound help stays in the shell. Cube's last selected size is remembered during family switches. The cube size switcher collapses on desktop for Pyramid; mobile retains the same empty 40px slot for the solved headline. Verify switching, disposal, resize, keyboard, pointer cancellation and history isolation.
+
+## Pyramid
+
+Pyramid is a three-layer regular tetrahedron of edge length 3, centered at the origin with a flat yellow bottom. The order-three barycentric lattice produces four tip tetrahedra, six edge tetrahedra, four axial octahedra, and an unrendered inverted core. Each outside face has nine rounded triangular stickers: six upright and three inverted, 36 total. Bodies shrink 6% about their own centroids; stickers inset a further 12% and sit 0.004 units above the plastic. The other faces are green, red and blue. The default view reveals two sides and the apex; orbit underneath to reach yellow.
+
+- **U L R B** turn the apex, front-left, front-right and back corner blocks clockwise looking from outside. **1 2 3 4** turn their tips. **Shift** reverses; **Ctrl/Cmd+Z** undoes. Cube face, slice and whole-cube rotation keys are not mapped on Pyramid.
+- A block contains its tip, axial piece and three adjacent edges; a tip turn moves just the tip. Membership uses centroid projections against lattice-derived cutting planes.
+- A face drag locks after 6px to the best aligned rotation tangent among that face's three corner axes that contain the hit piece. Tip hits use the tip depth. A 0.9-unit drag (about one third of the full face edge) equals 120 degrees. Release rounds symmetrically up to two turns; a flick faster than 0.003 world units/ms completes a first turn at least 20% underway. Tiny drags and cancellation return without moves or history.
+- Scramble plays 11 block turns with no adjacent axis repeat, then independently chooses -1, 0 or +1 for each tip. Zero choices are skipped in playback. Tip and block turns each count as one move; a two-turn drag is one history entry. Undo removes the whole entry and decrements the count, matching current cube behavior.
+- Turns animate on a pivot. After reattachment each piece snaps to the nearest of the 12 tetrahedral group quaternions; its position is that rotation applied to its home centroid. Solved detection groups sticker normals in the puzzle group's frame and requires nine matching colors on each face, independent of whole-group orientation.
+- Timed solves, bests and history use id `pyramid`; the sheet title is **History · Pyramid**.
+
+`js/puzzles/pyramid/pyramidMath.js` contains dependency-free lattice, layers, tetrahedral rotations, state composition, seeded scramble and drag math. `PyramidPuzzle.js` owns rendering and the animation/input lifecycle. Node tests cover cell/sticker counts, all axis/depth memberships, rotation closure and snapping, order-three and inverse identities, 100 seeded scramble/undo sequences, face counts, gesture selection, flicks, input mapping, cancellation, queue/history/reset behavior and descriptor routing. The lifecycle tests stub scene primitives and do not verify WebGL transforms or appearance.
 
 ## Limitations
 
@@ -101,3 +125,5 @@ node --test tests/
 `tests/index.js` provides the directory entry point. `cubeMath.test.mjs` imports the pure math module directly, with no Three.js dependency: it checks coordinate/index conversions, even/odd lattice snapping, seeded scramble repeatability, legal layers and lengths, adjacent-turn restrictions, inner turns, and symmetric rounding/flick thresholds. `cubeMoves.test.mjs` exercises the actual move lifecycle with scene primitives stubbed, checking half-turn history/undo, cancellation, queue pausing, and size-aware notation. `ui.test.mjs` covers timing/replay, help focus trapping/restoration, and opt-in audio. These state tests do not verify rendering or full Three.js transforms.
 
 The sandbox cannot load the CDN, so Chrome visual verification remains for the lead. Check 760x560 through 2560x1440 desktop sizes, mobile portrait and landscape, font loading, safe areas, white/yellow separation, focus restoration, reduced motion, and solve/replay. Also check all three sizes, hash restoration, headline crossfades, even-size slice help, inner-layer 4×4 turns, slow drags, flicks in both directions, half-turn undo, zero-turn release, pointer cancellation, and window blur. Interaction regression checks: turn each face four times; undo mixed face/slice moves; reset during scrambling; test face dragging and background orbit; and verify a solved cube remains solved after X/Y/Z rotations.
+
+Pyramid Chrome QA still required: inspect all four faces and sticker gaps, both sides of the default view, mouse/touch axis choice on every piece type, tip vs block turns, fast reversal and cancellation, reset during a turn/scramble, mixed undo, an actual timed solve, history separation and clearing, #pyramid restoration, cube/Pyramid switching, mobile empty/solved 40px slot, contact shadow from underneath, and all viewports listed in QA.md. The sandbox cannot load the CDN, so these visual and end-to-end player checks are not claimed as passing.

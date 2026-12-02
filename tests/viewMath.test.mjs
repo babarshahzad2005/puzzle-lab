@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitMobileCamera, shadowOpacity } from '../js/ui/viewMath.js';
+import { fitMobileCamera, fitVerticesCamera, shadowOpacity } from '../js/ui/viewMath.js';
+import { VERTICES, DEFAULT_VIEW } from '../js/puzzles/pyramid/pyramidMath.js';
+
+test('pyramid silhouette fills mobile width or free height, including underside and pole views', () => {
+  for (const [width, height, freeHeight] of [[390, 844, 550], [375, 667, 380], [740, 400, 160]]) {
+    for (const direction of [DEFAULT_VIEW, [0, 1, 0], [0, -1, 0], [-3, -2, 7], [1, 0, 0]]) {
+      const fit = fitVerticesCamera({ vertices: VERTICES, direction,
+        focal: height / (2 * Math.tan(Math.PI / 12)), width: width * .78, height: freeHeight });
+      assert.ok(fit.width <= width * .78 + 1e-8);
+      assert.ok(fit.height <= freeHeight + 1e-8);
+      assert.ok(Math.abs(fit.width - width * .78) < 1e-8 || Math.abs(fit.height - freeHeight) < 1e-8);
+    }
+  }
+});
 
 test('mobile cube fits 78% width for every size with vertical orbit clearance', () => {
   for (const size of [2, 3, 4]) for (const [width, height, freeHeight] of [[390, 844, 550], [375, 667, 380], [740, 400, 160]]) {

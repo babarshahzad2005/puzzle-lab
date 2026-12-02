@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fitMobileCamera } from '../js/ui/viewMath.js';
+let source = await readFile(new URL('../js/puzzles/registry.js', import.meta.url), 'utf8');
+source = source.replace(/import \{ CubePuzzle \}[^;]+;/, 'class CubePuzzle {}');
+source = source.replace(/import \{ PyramidPuzzle \}[^;]+;/, 'class PyramidPuzzle {}');
+const { puzzles, puzzleHash, puzzleForHash } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+
+test('descriptor routing preserves cube hashes, adds Pyramid, and normalizes unknown hashes to #3', () => {
+  for (const [hash, id] of [['#2', 'cube-2'], ['#3', 'cube-3'], ['#4', 'cube-4'], ['#pyramid', 'pyramid']]) {
+    assert.equal(puzzleForHash(hash).id, id);
+    assert.equal(puzzleHash(puzzleForHash(hash)), hash);
+  }
+  for (const hash of ['', '#5', '#unknown', '#Pyramid']) assert.equal(puzzleForHash(hash).id, 'cube-3');
+  assert.equal(new Set(puzzles.map(item => item.id)).size, puzzles.length);
+});
+test('descriptors supply complete headlines, family navigation, factories and conditional help', () => {
+  for (const descriptor of puzzles) {
+    assert.ok(descriptor.navLabel); assert.equal(typeof descriptor.create, 'function');
+    assert.ok(descriptor.headline.title); assert.equal(descriptor.headline.lines.length, 2);
+    const help = descriptor.help.filter(row => !row.when || row.when(descriptor));
+    help.forEach(row => { assert.ok(row.keys); assert.ok(row.label); });
+    if (descriptor.family === 'cube') assert.equal(help.some(row => row.keys === 'M E S'), descriptor.size === 3);
+    else {
+      assert.equal(descriptor.size, undefined);
+      assert.deepEqual(help.map(row => row.keys), ['U L R B', '1 2 3 4', 'Shift + key']);
+    }
+  }
+});
+test('non-cube mobile fitting uses boundingRadius and clears width and available height at all angles', () => {
+  for (const [width, height, freeHeight] of [[390, 844, 550], [375, 667, 380], [740, 400, 160]]) {
+    const boundingRadius = 3 * Math.sqrt(6) / 4;
+    const distance = fitMobileCamera({ width, height, freeHeight, boundingRadius, direction: [6, 5, 7] });
+    const focal = height / (2 * Math.tan(Math.PI / 12));
+    const diameter = 2 * focal * boundingRadius / Math.sqrt(distance ** 2 - boundingRadius ** 2);
+    assert.ok(diameter <= width * .78 + 1e-9);
+    assert.ok(diameter <= freeHeight + 1e-9);
+    assert.equal(distance, fitMobileCamera({ width, height, freeHeight, boundingRadius, direction: [0, -1, 0] }));
+  }
+});
