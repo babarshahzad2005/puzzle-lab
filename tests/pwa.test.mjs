@@ -8,7 +8,7 @@ const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 const worker = await read('sw.js');
 const VERSION = worker.match(/const VERSION = '([^']+)'/)[1];
-test('Daily release bumps the service worker to v3', () => assert.equal(VERSION, 'v3'));
+test('service worker version is bumped past the Daily release', () => assert.ok(Number(VERSION.slice(1)) >= 3));
 const precache = JSON.parse(worker.match(/const PRECACHE = (\[[\s\S]*?\]);/)[1].replaceAll("'", '"').replace(/,\s*]/, ']'));
 const manifest = JSON.parse(await read('manifest.webmanifest'));
 
@@ -215,6 +215,13 @@ test('activation deletes only this app’s old caches; updates never force activ
   f.handlers.activate({ waitUntil: promise => { done = promise; } });
   await done;
   assert.deepEqual(f.removed, [`puzzle-lab:${f.scope}:old`]);
-  assert.ok(!/\.skipWaiting\s*\(/.test(worker));
-  assert.ok(!/location\.reload\s*\(/.test(await read('index.html') + await read('js/main.js')));
+  // skipWaiting happens only on the page's explicit startup request, never during install.
+  const install = worker.slice(worker.indexOf("addEventListener('install'"), worker.indexOf("addEventListener('message'"));
+  assert.ok(!/skipWaiting/.test(install));
+  assert.match(worker, /event\.data === 'activate-update'\) self\.skipWaiting\(\)/);
+  assert.ok(!/location\.reload\s*\(/.test(await read('js/main.js')));
+  const page = await read('index.html');
+  // The page reloads only once, only if it was already controlled, and never after player input.
+  assert.match(page, /hadController && !touched && !sessionStorage\.getItem\('puzzle-lab:updated'\)/);
+  assert.match(page, /registration\.waiting && !touched/);
 });

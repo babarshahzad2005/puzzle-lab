@@ -71,7 +71,20 @@
   <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>
   <script type="module">
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(error => console.warn('Offline setup failed:', error));
+      // An update that finished downloading on an earlier visit is applied at startup,
+      // before the player touches anything. Updates found mid-session wait for the next launch.
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let touched = false;
+      for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, once: true });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !touched && !sessionStorage.getItem('puzzle-lab:updated')) {
+          sessionStorage.setItem('puzzle-lab:updated', '1');
+          location.reload();
+        }
+      });
+      navigator.serviceWorker.register('./sw.js')
+        .then(registration => { if (registration.waiting && !touched) registration.waiting.postMessage('activate-update'); })
+        .catch(error => console.warn('Offline setup failed:', error));
     }
     document.documentElement.classList.toggle('standalone',
       matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);

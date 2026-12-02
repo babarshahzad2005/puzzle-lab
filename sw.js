@@ -1,5 +1,5 @@
 // Bump on EVERY release. Waiting workers activate only after all app windows close.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const PREFIX = `puzzle-lab:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = [
@@ -87,8 +87,13 @@ self.addEventListener('install', event => {
     await cache.addAll(PRECACHE.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' })));
     const html = await (await cache.match(new URL('./index.html', self.registration.scope))).text();
     await warmExternal(cache, html);
-    // Deliberately no skipWaiting or page reload: never interrupt an open solve.
+    // Never activates itself here: an open solve is never interrupted (see the message handler).
   })());
+});
+
+// Only the page asks for this, and only at startup before any input (see index.html).
+self.addEventListener('message', event => {
+  if (event.data === 'activate-update') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
