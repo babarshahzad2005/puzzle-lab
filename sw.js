@@ -1,11 +1,14 @@
 // Bump on EVERY release. Waiting workers activate only after all app windows close.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const PREFIX = `puzzle-lab:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = [
   './index.html',
   './css/style.css',
   './js/main.js',
+  './js/daily/dailyMath.js',
+  './js/daily/dailyStore.js',
+  './js/daily/DailyController.js',
   './js/puzzles/Puzzle.js',
   './js/puzzles/registry.js',
   './js/puzzles/cube/CubePuzzle.js',

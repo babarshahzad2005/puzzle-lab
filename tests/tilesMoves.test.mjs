@@ -34,6 +34,15 @@ function fixture(size = 4) {
   return { puzzle, counts };
 }
 const event = (type, x = 0, time = 0) => ({ type, pointerId: 1, button: 0, isPrimary: true, clientX: x, clientY: 0, timeStamp: time });
+test('Tiles scramble lifecycle accepts an injected date RNG', () => {
+  const { puzzle } = fixture();
+  let calls = 0;
+  puzzle.scramble(() => { calls++; return .25; });
+  assert.ok(calls >= 150);
+  const first = [...puzzle.active.state];
+  puzzle.reset(); puzzle.scramble(() => .25);
+  assert.deepEqual(puzzle.active.state, first);
+});
 function start(puzzle, tile) {
   return puzzle.onPointerDown(event('pointerdown'), { intersectObjects: () => [{ object: { userData: { tile } }, point: new Vector3() }] });
 }

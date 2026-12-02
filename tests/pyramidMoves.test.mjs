@@ -29,6 +29,15 @@ function fixture() {
 function drag(puzzle, angle, layer = 'block') {
   puzzle.drag = { pointerId: 1, axis: 0, layer, angle, selected: [], samples: [{ time: 0, distance: 0 }, { time: 100, distance: 0 }] };
 }
+test('Pyramid scramble lifecycle accepts an injected date RNG', () => {
+  const { puzzle } = fixture();
+  let calls = 0;
+  puzzle.scramble(() => { calls++; return .25; });
+  assert.equal(calls, 26);
+  const first = structuredClone(puzzle.queue);
+  puzzle.reset(); puzzle.scramble(() => .25);
+  assert.deepEqual(puzzle.queue, first);
+});
 test('Pyramid live axis zero commits both depths, counts once, and undoes an entire double turn', () => {
   for (const layer of ['tip', 'block']) {
     const { puzzle, counts } = fixture();

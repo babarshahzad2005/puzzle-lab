@@ -19,6 +19,7 @@ export class HUD {
     document.querySelector('#default-headline').setAttribute('aria-hidden', String(solved));
     document.querySelector('#result-headline').setAttribute('aria-hidden', String(!solved));
     this.buttons.scramble.textContent = solved ? 'Again' : 'Scramble';
+    this.onPresent?.();
   }
   reset() {
     this.elapsed = 0;

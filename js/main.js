@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitView } from './ui/orbitView.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { puzzles, puzzleHash, puzzleForHash } from './puzzles/registry.js';
+import { puzzles, puzzleHash, puzzleForHash, dailyDescriptor } from './puzzles/registry.js';
+import { DailyController } from './daily/DailyController.js';
 import { HUD } from './ui/hud.js';
 import { initDialogs, hasDialog } from './ui/dialogs.js';
 import { Sound } from './ui/sound.js';
@@ -30,7 +31,9 @@ const camera = new THREE.PerspectiveCamera(30, 1, .1, 100);
 camera.position.set(6, 5, 7).normalize().multiplyScalar(19);
 const hud = new HUD();
 const stats = new Stats();
-hud.onSolve = solve => stats.record(solve);
+const daily = new DailyController(hud);
+hud.onSolve = solve => daily.active ? daily.record(solve) : stats.record(solve);
+hud.onPresent = () => daily.present();
 let currentPuzzle;
 let currentDescriptor;
 let lastCube = puzzles.find(descriptor => descriptor.id === 'cube-3');
@@ -78,6 +81,7 @@ function cast(event) {
 
 // Capture-phase listeners run before OrbitView sees the gesture.
 canvas.addEventListener('pointerdown', event => {
+  if (daily.locked) return;
   if (capturedPointers.size) { event.stopImmediatePropagation(); return; }
   cast(event);
   currentPuzzle?.group.updateMatrixWorld(true);
@@ -200,23 +204,25 @@ const nav = document.querySelector('#puzzle-nav');
 const sizeSwitcher = document.querySelector('#size-switcher');
 function switchPuzzle(descriptor) {
   history.replaceState(null, '', puzzleHash(descriptor));
-  if (currentDescriptor?.id === descriptor.id) return;
+  if (currentDescriptor?.id === descriptor.id && descriptor.id !== 'daily') return;
   document.querySelectorAll('.size-outgoing').forEach(node => node.remove());
   const copy = document.querySelector('#default-headline');
   copy.getAnimations().forEach(animation => animation.cancel());
   const outgoing = currentPuzzle && !reducedMotion.matches
     ? document.querySelector(document.body.dataset.solved === 'true' ? '#result-headline' : '#default-headline').cloneNode(true) : null;
   cancelPointerInteraction();
+  daily.leave();
   currentPuzzle?.dispose();
   hud.reset();
+  if (descriptor.id === 'daily') descriptor = dailyDescriptor(daily.prepare());
   currentDescriptor = descriptor;
-  if (descriptor.family === 'cube') lastCube = descriptor;
-  if (descriptor.family === 'tiles') lastTiles = descriptor;
+  if (descriptor.id !== 'daily' && descriptor.family === 'cube') lastCube = descriptor;
+  if (descriptor.id !== 'daily' && descriptor.family === 'tiles') lastTiles = descriptor;
   document.body.dataset.family = descriptor.family;
   currentPuzzle = descriptor.create(ctx);
   currentPuzzle.mount();
   controls.resetTo(currentPuzzle.defaultView ?? [6, 5, 7], 19, true);
-  stats.select(descriptor);
+  stats.select(descriptor, descriptor.id === 'daily' ? daily : null);
   copy.querySelector('h1').textContent = descriptor.headline.title;
   copy.querySelector('p').replaceChildren(...descriptor.headline.lines.map(sentence => {
     const line = document.createElement('span');
@@ -239,7 +245,7 @@ function switchPuzzle(descriptor) {
   canvas.setAttribute('aria-label', `${descriptor.navLabel} puzzle. ${gestureHint} Drag background to turn the view. ${help.map(row => `${row.keys}: ${row.label}`).join('. ')}.`);
   document.querySelector('#hint').textContent = gestureHint;
   document.querySelector('#face-help').hidden = descriptor.family === 'tiles';
-  sizeSwitcher.setAttribute('aria-hidden', String(descriptor.size === undefined));
+  sizeSwitcher.setAttribute('aria-hidden', String(descriptor.id === 'daily' || descriptor.size === undefined));
   sizeSwitcher.setAttribute('aria-label', `${descriptor.navLabel} size`);
   if (sizeSwitcher.dataset.family !== descriptor.family) {
     sizeSwitcher.dataset.family = descriptor.family;
@@ -251,11 +257,12 @@ function switchPuzzle(descriptor) {
       return button;
     }));
   }
-  for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.family === descriptor.family));
+  for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.family === (descriptor.id === 'daily' ? 'daily' : descriptor.family)));
   for (const button of sizeSwitcher.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.id === descriptor.id));
   shadow.position.y = currentPuzzle.floorY ?? -descriptor.size / 2 - .02;
   const shadowScale = currentPuzzle.shadowScale ?? descriptor.size / 3;
   shadow.scale.set(shadowScale, (currentPuzzle.shadowAspect ?? .85) * shadowScale, 1);
+  if (descriptor.id === 'daily') daily.attach(currentPuzzle);
   resize();
   if (outgoing) {
     outgoing.removeAttribute('id');
@@ -268,6 +275,11 @@ function switchPuzzle(descriptor) {
     copy.animate([{ opacity: 0 }, { opacity: 1 }], options);
   }
 }
+const dailyButton = document.createElement('button');
+dailyButton.textContent = 'Daily';
+dailyButton.dataset.family = 'daily';
+dailyButton.addEventListener('click', () => switchPuzzle(dailyDescriptor()));
+nav.append(dailyButton);
 for (const family of [...new Set(puzzles.map(descriptor => descriptor.family))]) {
   const descriptor = puzzles.find(item => item.family === family);
   const button = document.createElement('button');
@@ -278,7 +290,13 @@ for (const family of [...new Set(puzzles.map(descriptor => descriptor.family))])
 }
 function restoreSize() { switchPuzzle(puzzleForHash(location.hash)); }
 window.addEventListener('hashchange', restoreSize);
-hud.bind(() => currentPuzzle);
+hud.bind(() => daily.active ? {
+  scramble: () => daily.action(), undo: () => { if (!daily.locked) currentPuzzle.undo(); }, reset() {},
+} : currentPuzzle);
+document.querySelector('#daily-practice').addEventListener('click', () => { daily.restart(true); resize(); });
+document.querySelector('#daily-next').addEventListener('click', () => switchPuzzle(dailyDescriptor()));
+setInterval(() => daily.tick(), 60000);
+daily.onNext = () => switchPuzzle(dailyDescriptor());
 restoreSize();
 const soundButton = document.querySelector('#sound');
 soundButton.addEventListener('click', async () => {
@@ -290,6 +308,7 @@ soundButton.addEventListener('click', async () => {
   soundButton.disabled = false;
 });
 document.addEventListener('puzzle:solved', () => {
+  if (daily.active) stats.render();
   resize();
   sound.solve();
   controls.celebrate();
@@ -302,6 +321,7 @@ document.body.classList.add('loaded');
 window.addEventListener('keydown', event => {
   if (event.defaultPrevented || hasDialog()) return;
   if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  if (daily.locked) return;
   currentPuzzle?.onKeyDown(event);
 });
 
@@ -340,7 +360,7 @@ function resize() {
     headline.append(sizeSwitcher);
   }
   // Layout offsets exclude the bottom block's entrance animation translation.
-  const switcherTop = bottomBlock.offsetTop + sizeSwitcher.offsetTop;
+  const switcherTop = daily.active && mobile ? bottomBlock.offsetTop : bottomBlock.offsetTop + sizeSwitcher.offsetTop;
   controls.stop();
   fitHeadline();
   let centerX = width * .72;
@@ -457,6 +477,7 @@ function syncVisibility() {
   }
 }
 document.addEventListener('visibilitychange', syncVisibility);
+document.addEventListener('visibilitychange', () => daily.tick());
 syncVisibility();
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();

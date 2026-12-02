@@ -2,6 +2,7 @@ import { best, averageOf5, isNewBest, formatTime } from '../stats/statsMath.js';
 import { createStore } from '../stats/store.js';
 import { moveLabel } from './hud.js';
 import { openDialog, closeDialog } from './dialogs.js';
+import { puzzleLabel, dailyTime } from '../daily/dailyMath.js';
 
 function relativeDate(at) {
   const date = new Date(at), today = new Date(), yesterday = new Date();
@@ -22,10 +23,11 @@ export class Stats {
     this.button.addEventListener('click', () => { this.renderHistory(); openDialog(this.dialog); });
     document.addEventListener('puzzle:reset', () => this.endMoment());
   }
-  select(descriptor) {
+  select(descriptor, daily = null) {
     if (this.dialog.open) closeDialog(this.dialog);
     this.id = descriptor.id;
-    this.size = descriptor.size ? `${descriptor.size}\u00d7${descriptor.size}` : descriptor.navLabel;
+    this.daily = daily;
+    this.size = daily ? 'Daily' : descriptor.size ? `${descriptor.size}\u00d7${descriptor.size}` : descriptor.navLabel;
     this.endMoment();
   }
   endMoment() {
@@ -34,12 +36,19 @@ export class Stats {
     if (this.id) this.render();
   }
   render() {
+    if (this.daily) {
+      const { current, best } = this.daily.counts();
+      this.button.hidden = false;
+      this.button.textContent = `Streak ${current} · Best streak ${best}`;
+      return;
+    }
     const solves = this.store.get(this.id);
     const fastest = best(solves), average = averageOf5(solves);
     this.button.hidden = fastest === null;
     this.button.textContent = fastest === null ? '' : `Best ${formatTime(fastest)}${average === null ? '' : ` · Avg of 5 ${formatTime(average)}`}`;
   }
   record(solve) {
+    if (this.daily) return false;
     const newBest = isNewBest(this.store.get(this.id), solve.time);
     this.endMoment();
     this.store.add(this.id, solve);
@@ -58,6 +67,21 @@ export class Stats {
     return button;
   }
   renderHistory() {
+    if (this.daily) {
+      const { current, best } = this.daily.counts();
+      document.querySelector('#history-title').textContent = 'History · Daily';
+      const summary = document.createElement('p');
+      summary.textContent = `Streak ${current} · Best streak ${best}`;
+      const rows = Object.entries(this.daily.store.read().results).sort(([a], [b]) => b.localeCompare(a)).map(([, result]) => {
+        const row = document.createElement('div');
+        row.className = 'help-row daily-history-row';
+        row.textContent = `#${result.n} · ${puzzleLabel(result.puzzleId)} · ${dailyTime(result.time)} · ${result.moves} moves`;
+        return row;
+      });
+      document.querySelector('#history-rows').replaceChildren(summary, ...rows);
+      this.clearButton();
+      return;
+    }
     document.querySelector('#history-title').textContent = `History · ${this.size}`;
     const solves = this.store.get(this.id);
     const fastest = best(solves);
@@ -92,7 +116,12 @@ export class Stats {
       const prompt = document.createElement('span');
       prompt.textContent = `Clear all ${this.size} solves?`;
       const yes = this.textButton('Yes', () => {
-        this.store.clear(this.id);
+        if (this.daily) {
+          this.daily.store.clear();
+          this.daily.result = null;
+          this.daily.practiceResult = null;
+          this.daily.restart(false);
+        } else this.store.clear(this.id);
         closeDialog(this.dialog);
         this.endMoment();
         // The opener disappears after a successful clear; retain visible focus.

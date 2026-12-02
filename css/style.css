@@ -52,6 +52,7 @@ body[data-solved="true"] .headline .result { opacity: 1; visibility: visible; }
 .primary:not(:disabled):active { transform: scale(.97); }
 #hint { font-size: 13px; line-height: 18px; color: var(--ink-3); margin: 12px 0 0; transition: opacity 400ms var(--ease); }
 #hint.used { opacity: 0; }
+body[data-daily="true"][data-solved="true"] #hint { display: none; }
 #open-help { position: fixed; right: var(--margin); bottom: var(--margin); width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; font-weight: 400; }
 #help-dialog, #history-dialog { position: fixed; inset: auto var(--margin) calc(var(--margin) + 52px) auto; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 112px); margin: 0; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 30px 60px -20px rgba(0,0,0,.18); }
 #help-dialog::backdrop, #history-dialog::backdrop { background: transparent; }
@@ -136,4 +137,22 @@ body[data-family="pyramid"] #size-switcher { display: none; }
 .standalone #open-help {
   right: calc(var(--margin) + env(safe-area-inset-right));
   bottom: calc(var(--margin) + env(safe-area-inset-bottom));
+}
+
+.actions [hidden], #daily-countdown[hidden], #daily-share-field[hidden] { display: none; }
+body[data-daily="true"] #size-switcher { display: none; }
+#daily-countdown { color: var(--ink-3); font-size: 13px; margin: 12px 0 0; }
+#daily-share-field { display: block; width: min(340px, calc(100vw - 40px)); margin-top: 12px; padding: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-2); font: 12px "Geist", sans-serif; resize: none; }
+.daily-history-row { line-height: 1.6; }
+@media (width < 760px) {
+  #puzzle-nav { gap: 5px; white-space: nowrap; }
+  #puzzle-nav button { font-size: 13px; }
+  #puzzle-nav button + button::before { margin-right: 5px; }
+  body[data-daily="true"] .headline { display: block; position: relative; margin-bottom: 20px; }
+  body[data-daily="true"] #default-headline { display: block; }
+  body[data-daily="true"][data-solved="true"] #default-headline { display: none; }
+  body[data-daily="true"] .headline .result { display: none; }
+  body[data-daily="true"][data-solved="true"] .headline .result { display: block; }
+  body[data-daily="true"] .bottom-block { right: var(--margin); }
+  body[data-daily="true"] .actions { gap: 22px; }
 }

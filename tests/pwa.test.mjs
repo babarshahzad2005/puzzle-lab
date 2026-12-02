@@ -8,6 +8,7 @@ const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
 const worker = await read('sw.js');
 const VERSION = worker.match(/const VERSION = '([^']+)'/)[1];
+test('Daily release bumps the service worker to v3', () => assert.equal(VERSION, 'v3'));
 const precache = JSON.parse(worker.match(/const PRECACHE = (\[[\s\S]*?\]);/)[1].replaceAll("'", '"').replace(/,\s*]/, ']'));
 const manifest = JSON.parse(await read('manifest.webmanifest'));
 

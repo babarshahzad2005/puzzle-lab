@@ -143,12 +143,12 @@ export class TilesPuzzle extends Puzzle {
     else if (move.count && !this.queue.length && this.isSolved()) this.ctx.hud.solved();
     this.syncButtons();
   }
-  scramble() {
+  scramble(rng = Math.random) {
     if (this.busy()) return;
     this.history = [];
     this.scrambling = true;
     this.ctx.hud.scrambling();
-    this.animate(scramble(this.size), 'scramble', 0, .5);
+    this.animate(scramble(this.size, rng), 'scramble', 0, .5);
   }
   undo() {
     if (!this.canUndo()) return;

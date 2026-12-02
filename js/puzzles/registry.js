@@ -40,6 +40,11 @@ export const puzzles = [
     create: ctx => new TilesPuzzle(ctx, size),
   })),
 ];
-export const puzzleHash = descriptor => `#${descriptor.family === 'cube' ? descriptor.size : descriptor.id}`;
-export const puzzleForHash = hash => puzzles.find(descriptor => puzzleHash(descriptor) === (hash === '#tiles' ? '#tiles-4' : hash))
+export function dailyDescriptor(puzzleId = 'cube-3') {
+  const base = puzzles.find(item => item.id === puzzleId);
+  return { ...base, id: 'daily', dailyPuzzleId: base.id,
+    help: [...base.help, { keys: 'Restart', label: "Today's scramble again" }] };
+}
+export const puzzleHash = descriptor => descriptor.id === 'daily' ? '#daily' : `#${descriptor.family === 'cube' ? descriptor.size : descriptor.id}`;
+export const puzzleForHash = hash => hash === '#daily' ? dailyDescriptor() : puzzles.find(descriptor => puzzleHash(descriptor) === (hash === '#tiles' ? '#tiles-4' : hash))
   ?? puzzles.find(descriptor => descriptor.id === 'cube-3');

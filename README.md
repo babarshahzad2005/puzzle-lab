@@ -34,6 +34,8 @@ Timed solves after a scramble are saved locally per puzzle id (up to 100); free 
 
 ## Play
 
+Daily play is described in the Daily section below; these controls describe regular play.
+
 - Drag a visible cubie face to turn its layer live. At 6px the axis and layer lock; 1.6 world units turn 90 degrees, capped at 180 degrees either way. Release snaps to the nearest quarter turn, with a directional flick above 0.003 world units/ms over the last approximately 80ms rounding onward once the angle reaches 20% of a quarter turn. Settling takes 90-160ms; pointer cancellation or window blur returns the layer to zero without a move. Drag the background to turn the upright view at about 0.45 degrees per CSS pixel. Horizontal drag gives unlimited yaw (drag right turns the puzzle right); drag down raises the elevation. Cube and Pyramid clamp elevation to -80 through +80 degrees, including access to the bottom; Tiles clamps to +20 through +88 degrees. Release coasts with separate yaw/pitch inertia and smooth braking near pitch limits. The camera never rolls or flips. Scroll or pinch on the background to zoom; two fingers only zoom. Double-click or double-tap the background to restore the default upright view over 500ms (instant with reduced motion). The first face gesture owns its pointer until release.
 - Press **U D L R F B** for clockwise face turns, as seen looking at that face from outside. Hold **Shift** for the prime/inverse turn (for example, Shift+R gives R′). Keys work without Caps Lock: physical R means R; Shift+R means R′.
 - **M E S** turn the middle slices on 3×3 only; even sizes ignore them and hide the help row. **X Y Z** rotate the entire cube following the R, U, F directions respectively. Shift reverses these too.
@@ -160,3 +162,17 @@ Regenerate all PNG icons (4x rendering then Lanczos downsampling) and the matchi
 Bump `VERSION` in `sw.js` on **every release**, including shell, module, icon or font changes. Keep `PRECACHE` complete when adding files. Run syntax checks and `node --test tests/`, then complete QA.md section 7 in Chrome, including offline mode and the GitHub Pages subpath.
 
 An updated worker waits while any existing app tab/window is open. It never calls skipWaiting or reloads a running solve. Close all Puzzle Lab tabs and standalone windows, then launch again to activate it. Activation deletes only this app scope's older caches. The lead commits and pushes after browser QA.
+
+## Daily
+
+Open **Daily** in the first navigation slot or `#daily`. Daily #1 is December 2, 2026 in the player's local calendar; the number advances at local midnight, including across daylight-saving changes. Before launch, Daily shows the start date. The six-day rotation is Cube 3×3, Pyramid, Tiles 4×4, Cube 2×2, Tiles 3×3, Cube 4×4.
+
+Every date's `YYYY-MM-DD` key is hashed to 32 bits (FNV-1a), then fed to mulberry32 and the existing puzzle scramble generator. Everyone on the same local date gets the same scramble, including on reload and offline. Daily starts scrambled and Ready; the first committed move starts the timer. Restart restores that scramble and clears the timer and moves. Undo works as usual; size selection and Reset-to-solved are hidden.
+
+Only the first completed solve for that date is official. Return visits show its solved puzzle, result and streak. Practice repeats the same scramble without changing the official result, streak, or regular bests/history. A solve that crosses midnight is treated as uncounted practice for the old date. The minute countdown offers the new puzzle at midnight; an idle official view advances automatically, while an active solve or practice stays in place with a **New daily** action.
+
+Share always uses the official result. Coarse-pointer devices try native sharing; other devices copy the text and show **Copied.** for 1.6 seconds. If sharing and copying fail, a small read-only field selects the text for manual copying. The shared link points to the published GitHub Pages `#daily` route.
+
+Daily data uses only `puzzle-lab:v1:daily`: `{ results: { "YYYY-MM-DD": { n, puzzleId, time, moves } }, bestStreak }`. Current streak counts consecutive solved dates ending today or yesterday. Select the streak line to see Daily history and the best streak; clearing asks for confirmation and affects only Daily. Storage failures retain results for the current page session when possible; there is no server or cross-device sync.
+
+`js/daily/dailyMath.js` owns calendar, seed, streak and sharing math; `dailyStore.js` validates and stores official results; `DailyController.js` coordinates the existing HUD and puzzle factories. Dependency-free tests cover DST, rotation, all scramble generators, exact share labels, first-solve persistence, practice isolation, rollover, storage failure and share fallbacks. Browser/player QA remains in QA.md section 8.

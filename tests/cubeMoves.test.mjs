@@ -25,6 +25,17 @@ function drag(cube, angle) {
   cube.drag = { pointerId: 1, axis: 'x', layer: 0, angle, selected: [], samples: [{ time: 0, distance: 0 }, { time: 100, distance: 0 }] };
   cube.pivot.rotation.x = angle;
 }
+test('cube scramble lifecycle accepts an injected date RNG', () => {
+  const { cube } = fixture();
+  cube.ctx.hud.scrambling = () => {};
+  let calls = 0;
+  cube.scramble(() => { calls++; return .25; });
+  assert.equal(calls, 50);
+  const first = structuredClone(cube.queue);
+  cube.queue = [];
+  cube.scramble(() => .25);
+  assert.deepEqual(cube.queue, first);
+});
 test('half-turn commit counts once, animates from live angle, and undo reverses whole entry', () => {
   const { cube, counts } = fixture();
   drag(cube, Math.PI * .8);

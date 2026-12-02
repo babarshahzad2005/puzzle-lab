@@ -6,7 +6,18 @@ let source = await readFile(new URL('../js/puzzles/registry.js', import.meta.url
 source = source.replace(/import \{ CubePuzzle \}[^;]+;/, 'class CubePuzzle {}');
 source = source.replace(/import \{ PyramidPuzzle \}[^;]+;/, 'class PyramidPuzzle {}');
 source = source.replace(/import \{ TilesPuzzle \}[^;]+;/, 'class TilesPuzzle {}');
-const { puzzles, puzzleHash, puzzleForHash } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { puzzles, puzzleHash, puzzleForHash, dailyDescriptor } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+
+test('Daily route reuses each registry factory and puzzle-specific help', () => {
+  assert.equal(puzzleForHash('#daily').id, 'daily');
+  for (const base of puzzles) {
+    const daily = dailyDescriptor(base.id);
+    assert.equal(puzzleHash(daily), '#daily');
+    assert.equal(daily.create, base.create);
+    assert.equal(daily.dailyPuzzleId, base.id);
+    assert.deepEqual(daily.help.at(-1), { keys: 'Restart', label: "Today's scramble again" });
+  }
+});
 
 test('Tiles routes are distinct from cubes and the family alias defaults to four', () => {
   assert.equal(puzzleForHash('#tiles').id, 'tiles-4');

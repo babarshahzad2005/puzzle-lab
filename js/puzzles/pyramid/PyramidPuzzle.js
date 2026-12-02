@@ -157,12 +157,12 @@ export class PyramidPuzzle extends Puzzle {
     if (t === 1) this.finishMove();
   }
 
-  scramble() {
+  scramble(rng = Math.random) {
     if (this.active || this.queue.length || this.drag) return;
     this.history = [];
     this.scrambling = true;
     this.ctx.hud.scrambling();
-    for (const move of generateScramble()) if (move.turns) this.enqueue({ ...move, source: 'scramble' });
+    for (const move of generateScramble(rng)) if (move.turns) this.enqueue({ ...move, source: 'scramble' });
   }
 
   reset() {

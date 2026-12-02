@@ -63,3 +63,18 @@ Test as a player, not as a developer: no console tricks count as "the player can
 - [ ] DPR stays at most 2, or 1.5 when deviceMemory <= 4 or hardwareConcurrency <= 4. Check both initial load and resize.
 - [ ] Notched standalone phone: nav, controls and help clear all safe areas in portrait and landscape; ordinary browser layout is unchanged. Coarse-pointer targets are at least 44px without visual enlargement or overlapping neighboring actions.
 - [ ] Canvas gestures do not select text, show callouts, double-tap zoom the page, pull to refresh or overscroll; buttons remain easy to tap, and native dialogs/keyboard focus still work.
+
+## 8. Daily
+
+Browser/player checks below are pending; automated tests do not verify WebGL rendering or native OS sharing.
+
+- [ ] Daily is first in navigation; Daily / Cube / Pyramid / Tiles fit one line at 390px. Check all existing desktop/mobile viewports, reduced motion and standalone safe areas. Inspect ready, solving, official solved, returning solved, practice and fallback-share states for overlap/clipping.
+- [ ] `#daily` restores correctly under `/puzzle-lab/`. December 2, 2026 is Daily #1; before launch, show the start date. Across six local dates check Cube 3×3, Pyramid, Tiles 4×4, Cube 2×2, Tiles 3×3, Cube 4×4. Ordinary puzzle routes and remembered sizes still work.
+- [ ] Same date in two fresh browsers gives the same scramble for each rotation entry. Reload and Restart preserve it. Puzzle opens scrambled and Ready, with no counted scramble moves, hidden size switcher and no Reset-to-solved.
+- [ ] First committed mouse/touch/keyboard move starts timing; cancelled/zero gestures do not. Restart clears timer/moves and restores the exact daily state. Undo and puzzle-specific help work; help includes "Restart — Today's scramble again".
+- [ ] Actually solve each Daily puzzle as a player. Check exact Daily result copy, streak, Share and Practice. Reload or leave/return: solved puzzle and original time/moves remain. Solved views cannot accidentally start free play through keyboard or face gestures.
+- [ ] Practice restores the same scramble and displays "Practice." / "Daily #N. Not counted.". Solve twice at different times: official result, streak and regular per-puzzle bests/history remain unchanged. Share still uses the original result.
+- [ ] Share text has the correct puzzle label, truncated time, moves, streak and published `#daily` link. Test coarse-pointer native sharing; desktop clipboard shows "Copied." for 1.6 seconds. Deny both APIs and verify selected read-only text can be manually copied. Navigate away during a pending share without changing another puzzle's controls.
+- [ ] Countdown changes each minute. Cross local midnight, including a DST transition and device sleep: idle Daily advances; active solve/practice is preserved with New daily available. A solve finishing after its date expires is uncounted practice. Selecting New daily loads today's seeded scramble.
+- [ ] Streak survives yesterday through today's end; a missed intervening day resets current but keeps best. Daily history lists day number, puzzle, time and moves, plus current/best streaks. Clear / No preserves data; Clear / Yes resets only Daily and leaves regular histories intact.
+- [ ] Repeat reload, practice, history and next-date entry offline after service-worker installation. Check v3 activation and all three Daily modules cached; existing tabs are never force-reloaded. Storage denial/corruption causes no crash.

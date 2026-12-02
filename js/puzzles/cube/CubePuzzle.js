@@ -133,12 +133,12 @@ export class CubePuzzle extends Puzzle {
     if (t === 1) this.finishMove();
   }
 
-  scramble() {
+  scramble(rng = Math.random) {
     if (this.active || this.queue.length || this.drag) return;
     this.history = [];
     this.scrambling = true;
     this.ctx.hud.scrambling();
-    for (const move of generateScramble(this.size)) this.enqueue({ ...move, source: 'scramble' });
+    for (const move of generateScramble(this.size, rng)) this.enqueue({ ...move, source: 'scramble' });
   }
 
   reset() {
