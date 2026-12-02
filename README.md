@@ -1,5 +1,7 @@
 # Puzzle Lab
 
+**Play it live: https://babarshahzad2005.github.io/puzzle-lab/** · Today's puzzle: https://babarshahzad2005.github.io/puzzle-lab/#daily
+
 A static, modular 3D puzzle playground with Cube (2×2, 3×3, 4×4), Pyramid, and Tiles (3×3, 4×4, 5×5). The cubes have 8, 26, and 56 surface cubies and 24, 54, and 96 stickers respectively. Pyramid has 14 visible pieces and 36 stickers. Includes live mouse/touch dragging, keyboard moves, scramble, undo, and timed solving sessions.
 
 ## Run
