@@ -1,6 +1,6 @@
 # Puzzle Lab
 
-A static, modular 3D puzzle playground. Phase 1 includes Cube 3×3 with 27 rounded cubies, 54 individual stickers, animated turns, mouse/touch gestures, scramble, undo, and a timed solving session.
+A static, modular 3D puzzle playground with 2×2, 3×3, and 4×4 cubes: 8, 26, and 56 surface cubies and 24, 54, and 96 stickers respectively. Includes live mouse/touch layer dragging, keyboard turns, scramble, undo, and timed solving sessions.
 
 ## Run
 
@@ -18,21 +18,23 @@ Three.js 0.170.0 and its addons load through the pinned jsDelivr import map in `
 
 The page uses a flat warm-grey studio backdrop, Geist text, and Geist Mono numbers. Desktop has a registry-driven text navigation, a left headline, bottom-left timing and controls, and a cube framed in the right portion of the viewport. Pyramid and Tiles are static coming-soon entries. Mobile centers the cube above the controls, condenses navigation, and shows the headline only after a solve. The page stays within the viewport and respects the bottom safe area.
 
-The headline uses 76px type, reduced only when the available desktop height cannot accommodate it above the statistics. Its left column ends at 40% of viewport width minus 16px. Camera view offsets place the cube center at 72% width and 46% height. A conservative 2.56-unit bounding sphere constrains zoom: its leftmost projected point is at least 46% width plus 16px, leaving a minimum 77.6px gap at 760px width. The initial cube height is approximately 46% of viewport height at the product angle; narrow or unusually tall viewports constrain size by available width. The same bound protects the layout at every orbit angle and through layer turns. Mobile clears the desktop offset and computes a centered view above the controls.
+The headline uses 76px type, reduced only when the available desktop height cannot accommodate it above the statistics. Its left column ends at 40% of viewport width minus 16px. Camera view offsets place the cube center at 72% width and 46% height. A conservative bounding sphere (2.56 units for 3×3, scaled by N/3 for other sizes) constrains zoom: its leftmost projected point is at least 46% width plus 16px, leaving a minimum 77.6px gap at 760px width. The initial cube height is approximately 46% of viewport height at the product angle; narrow or unusually tall viewports constrain size by available width. The same bound protects the layout at every orbit angle and through layer turns. Mobile clears the desktop offset and computes a centered view above the controls.
 
 Rendering uses Three.js Neutral tone mapping, exposure 1, sRGB output, a RoomEnvironment at intensity 0.8, and one white directional key at intensity 1.6. A transparent radial canvas texture beneath the cube provides a soft contact shadow. Body and sticker materials use the specified studio colors and roughness. Device pixel ratio is capped at 2.
 
 Scramble arms the timer; the first layer turn starts it. Undo and Reset retain their existing behavior. A timed solve crossfades the headline to the result, changes Scramble to Again, and moves the camera through one full azimuth orbit over 1.8 seconds. Puzzle coordinates stay unchanged. After six seconds without input the camera turns at speed 0.6; pointer or keyboard input stops it. Reduced motion disables UI entrances, transitions, idle rotation, and the solve orbit. Existing reduced-motion layer turns remain unchanged.
 
+The size switcher sits under the desktop headline and above the mobile timer. Selection is restored from #2, #3, or #4 (default 3); switching resets the session and crossfades the size-specific headline over 300ms. Camera distance and zoom limits scale with the bounding radius while cubie size remains 1 and the cube group remains unscaled.
+
 The help button opens a native modal sheet with controls and an Off/On sound toggle. Escape and outside clicks close it, focus stays inside while open, and focus returns to the help button. Sound defaults off and uses quiet synthesized layer clicks and a solve chime. The first user layer move permanently hides the hint for the page session, including across resets and scrambles.
 
 ## Play
 
-- Drag a visible cubie face to turn its layer. Drag the background to orbit. Scroll or pinch on the background to zoom. The first face gesture owns its pointer until release.
+- Drag a visible cubie face to turn its layer live. At 6px the axis and layer lock; 1.6 world units turn 90 degrees, capped at 180 degrees either way. Release snaps to the nearest quarter turn, with a directional flick above 0.003 world units/ms over the last approximately 80ms rounding onward once the angle reaches 20% of a quarter turn. Settling takes 90-160ms; pointer cancellation or window blur returns the layer to zero without a move. Drag the background to orbit. Scroll or pinch on the background to zoom. The first face gesture owns its pointer until release.
 - Press **U D L R F B** for clockwise face turns, as seen looking at that face from outside. Hold **Shift** for the prime/inverse turn (for example, Shift+R gives R′). Keys work without Caps Lock: physical R means R; Shift+R means R′.
-- **M E S** turn the middle slices. **X Y Z** rotate the entire cube following the R, U, F directions respectively. Shift reverses these too.
-- **Scramble** queues 25 random quarter turns with no consecutive repeated face. Inputs are locked while scrambling; **Reset** remains available.
-- The timer is armed when scrambling finishes and starts when the first user layer turn begins. Executed layer turns, including undo and slice turns, count as moves. Whole-cube rotations and scramble moves do not count (the existing cube behavior is unchanged).
+- **M E S** turn the middle slices on 3×3 only; even sizes ignore them and hide the help row. **X Y Z** rotate the entire cube following the R, U, F directions respectively. Shift reverses these too.
+- **Scramble** queues 11, 25, or 40 random quarter turns for sizes 2, 3, or 4. No consecutive turns share an axis and layer. The 4×4 scramble includes inner-layer turns. Inputs are locked while scrambling; **Reset** remains available.
+- The timer is armed when scrambling finishes and starts when the first user layer turn begins (at release for a nonzero live drag). A zero-turn release or cancelled gesture never starts timing, counts, or clicks. A committed half turn counts as one move and one history entry; undo reverses both quarter turns together. Executed layer turns, including undo and slice turns, count as moves. Whole-cube rotations and scramble moves do not count (the existing cube behavior is unchanged).
 - **Undo** reverses the last completed user turn; scramble turns are excluded from history. Undo is available when the queue is idle. **Reset** immediately cancels any animation, clears history and timing, and restores the solved cube while preserving the camera view.
 - Completing a scrambled cube stops the timer and shows the result. Free play is untimed. Reduced-motion preferences shorten turn animations.
 
@@ -45,6 +47,7 @@ js/main.js                     Rendering, environment, camera, input routing, na
 js/puzzles/registry.js          Puzzle descriptors and factories
 js/puzzles/Puzzle.js            Base puzzle lifecycle and input contract
 js/puzzles/cube/CubePuzzle.js    Cube geometry, move queue, gestures, solved detection
+js/puzzles/cube/cubeMath.js      Pure lattice, seeded scramble, and flick/snap math
 js/ui/hud.js                    Preserved HUD API, timing, counters and headline results
 js/ui/dialogs.js                Modal lifecycle, focus trapping and restoration
 js/ui/sound.js                  Opt-in synthesized Web Audio
@@ -52,7 +55,7 @@ js/ui/sound.js                  Opt-in synthesized Web Audio
 
 `main.js` creates the shared `{ scene, camera, renderer, controls, hud }` context. Puzzles own their objects and GPU resources and remove/dispose them when switched. The host owns rendering, lighting, the ground, and pointer capture. The HUD does not know cube notation or geometry.
 
-Each turn attaches a layer to one pivot, eases its rotation, then reattaches cubies. Positions snap to the integer lattice; rotation matrices snap to signed permutation matrices before being converted back to normalized quaternions. This preserves the 24 legal cube orientations without accumulated floating-point drift. Solved detection groups all 54 stickers by their world-space normal and requires exactly nine stickers of one color on each of six faces, including after whole-cube rotations.
+Each turn attaches a layer to one pivot, eases its rotation, then reattaches cubies. Layers use integer indices 0 through N-1. Positions snap with round(p + (N-1)/2) - (N-1)/2, preserving half-integer coordinates for even sizes; rotation matrices snap to signed permutation matrices before being converted back to normalized quaternions. This preserves the 24 legal cube orientations without accumulated floating-point drift. Solved detection groups all 6×N² stickers by their world-space normal and requires exactly N² stickers of one color on each of six faces, including after whole-cube rotations.
 
 ## Add a puzzle
 
@@ -68,7 +71,7 @@ Each turn attaches a layer to one pivot, eases its rotation, then reattaches cub
      create: ctx => new YourPuzzle(ctx) }
    ```
 
-7. Reload. The text navigation automatically includes the new puzzle. Check switching both ways, disposal, resizing, keyboard input, and pointer cancellation on touch devices. Adjust puzzle-specific help text and the canvas accessibility label if the new puzzle has different controls.
+7. Reload. Wire the descriptor into the host navigation (cube sizes currently share one Cube nav item and a dedicated size switcher). Check switching both ways, disposal, resizing, keyboard input, and pointer cancellation on touch devices. Adjust puzzle-specific help text and the canvas accessibility label if the new puzzle has different controls.
 
 ## Limitations
 
@@ -85,6 +88,12 @@ Run syntax checks on all JavaScript files with PowerShell:
 Get-ChildItem js -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }
 ```
 
-All JavaScript files pass syntax checks. The three dependency-free UI tests pass (`node --test tests/ui.test.mjs`), covering timing/replay, help focus trapping/restoration, and opt-in audio. Removed-feature scans return no matches. CubePuzzle changes are restricted to face colors and material parameters; its notation, queue, drag math, snapping, scramble, undo, reset, and solved detection are preserved. The capture-phase cube-versus-orbit routing remains unchanged in `main.js`. The base Puzzle class and registry are unchanged.
+Run all dependency-free tests with:
 
-The sandbox cannot load the CDN, so Chrome visual verification remains for the lead. Check 760x560 through 2560x1440 desktop sizes, mobile portrait and landscape, font loading, safe areas, white/yellow separation, focus restoration, reduced motion, and solve/replay. Interaction regression checks: turn each face four times; undo mixed face/slice moves; reset during scrambling; test face dragging and background orbit; and verify a solved cube remains solved after X/Y/Z rotations.
+```sh
+node --test tests/
+```
+
+`tests/index.js` provides the directory entry point. `cubeMath.test.mjs` imports the pure math module directly, with no Three.js dependency: it checks coordinate/index conversions, even/odd lattice snapping, seeded scramble repeatability, legal layers and lengths, adjacent-turn restrictions, inner turns, and symmetric rounding/flick thresholds. `cubeMoves.test.mjs` exercises the actual move lifecycle with scene primitives stubbed, checking half-turn history/undo, cancellation, queue pausing, and size-aware notation. `ui.test.mjs` covers timing/replay, help focus trapping/restoration, and opt-in audio. These state tests do not verify rendering or full Three.js transforms.
+
+The sandbox cannot load the CDN, so Chrome visual verification remains for the lead. Check 760x560 through 2560x1440 desktop sizes, mobile portrait and landscape, font loading, safe areas, white/yellow separation, focus restoration, reduced motion, and solve/replay. Also check all three sizes, hash restoration, headline crossfades, even-size slice help, inner-layer 4×4 turns, slow drags, flicks in both directions, half-turn undo, zero-turn release, pointer cancellation, and window blur. Interaction regression checks: turn each face four times; undo mixed face/slice moves; reset during scrambling; test face dragging and background orbit; and verify a solved cube remains solved after X/Y/Z rotations.

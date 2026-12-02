@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Puzzle } from '../Puzzle.js';
+import { layerToCoordinate, coordinateToLayer, snapCoordinate, generateScramble, angleToQuarterTurns, dragToAngle, quarterTurnDistance } from './cubeMath.js';
 
 const AXES = ['x', 'y', 'z'];
 // Positive quarter turns follow the right-hand rule; notation is clockwise
@@ -17,8 +18,11 @@ const FACES = [
 ];
 
 export class CubePuzzle extends Puzzle {
-  constructor(ctx) {
+  constructor(ctx, size = 3) {
     super(ctx);
+    if (![2, 3, 4].includes(size)) throw new RangeError('Cube size must be 2, 3 or 4');
+    this.size = size;
+    this.boundingRadius = 2.56 * size / 3;
     this.group = new THREE.Group();
     this.pivot = new THREE.Object3D();
     this.group.add(this.pivot);
@@ -37,7 +41,10 @@ export class CubePuzzle extends Puzzle {
     this.stickerGeometry = new THREE.PlaneGeometry(.77, .77);
     this.bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: .5, metalness: 0 });
     this.stickerMaterials = FACES.map(face => new THREE.MeshStandardMaterial({ color: face.color, roughness: .32, metalness: 0, envMapIntensity: .7 }));
-    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+    const edge = (this.size - 1) / 2;
+    for (let i = 0; i < this.size; i++) for (let j = 0; j < this.size; j++) for (let k = 0; k < this.size; k++) {
+      if ([i, j, k].every(index => index > 0 && index < this.size - 1)) continue;
+      const [x, y, z] = [i, j, k].map(index => layerToCoordinate(index, this.size));
       const cubie = new THREE.Mesh(this.bodyGeometry, this.bodyMaterial);
       cubie.position.set(x, y, z);
       cubie.userData.home = cubie.position.clone();
@@ -47,7 +54,7 @@ export class CubePuzzle extends Puzzle {
       this.cubies.push(cubie);
       FACES.forEach((face, index) => {
         const normal = new THREE.Vector3(...face.normal);
-        if (cubie.position.dot(normal) !== 1) return;
+        if (cubie.position.dot(normal) !== edge) return;
         const sticker = new THREE.Mesh(this.stickerGeometry, this.stickerMaterials[index]);
         // Inset from the edges, just above the plastic to avoid z-fighting.
         sticker.position.copy(normal).multiplyScalar(.478);
@@ -65,26 +72,33 @@ export class CubePuzzle extends Puzzle {
 
   enqueue(move) {
     if (this.queue.length >= 100) return;
-    this.queue.push(move);
+    this.queue.push({ turns: 1, ...move });
     this.syncButtons();
   }
 
-  beginMove(move) {
+  attachLayer(move) {
     this.group.updateMatrixWorld(true);
     this.pivot.rotation.set(0, 0, 0);
-    const selected = this.cubies.filter(cubie => move.layer === null || Math.round(cubie.position[move.axis]) === move.layer);
+    const selected = this.cubies.filter(cubie => move.layer === null || coordinateToLayer(cubie.position[move.axis], this.size) === move.layer);
     selected.forEach(cubie => this.pivot.attach(cubie));
-    this.active = { ...move, elapsed: 0, selected };
-    if (move.source !== 'scramble' && move.layer !== null) this.ctx.hud.userMove();
+    return selected;
+  }
+
+  beginMove(move) {
+    const selected = this.attachLayer(move);
+    this.active = { ...move, turns: move.turns ?? 1, elapsed: 0, selected };
+    // Whole-cube rotations (layer null) never count. Undo takes a move back.
+    if (move.layer !== null && move.source === 'user') this.ctx.hud.userMove();
+    if (move.layer !== null && move.source === 'undo') this.ctx.hud.undoMove();
   }
 
   finishMove() {
     const move = this.active;
-    this.pivot.rotation[move.axis] = move.direction * Math.PI / 2;
+    this.pivot.rotation[move.axis] = move.direction * move.turns * Math.PI / 2;
     this.pivot.updateMatrixWorld(true);
     for (const cubie of move.selected) {
       this.group.attach(cubie);
-      AXES.forEach(axis => { cubie.position[axis] = Math.round(cubie.position[axis]); });
+      AXES.forEach(axis => { cubie.position[axis] = snapCoordinate(cubie.position[axis], this.size); });
       // Every cube orientation is a signed permutation matrix. Round the
       // matrix, not quaternion components (which may correctly be ±sqrt(.5)).
       const matrix = new THREE.Matrix4().makeRotationFromQuaternion(cubie.quaternion);
@@ -94,10 +108,10 @@ export class CubePuzzle extends Puzzle {
       cubie.updateMatrix();
     }
     this.pivot.rotation.set(0, 0, 0);
-    if (move.source === 'user') this.history.push({ axis: move.axis, layer: move.layer, direction: move.direction });
+    if (move.source === 'user' && move.turns) this.history.push({ axis: move.axis, layer: move.layer, direction: move.direction, turns: move.turns });
     this.active = null;
     const solved = this.isSolved();
-    if (move.source !== 'scramble' && solved && this.queue.length === 0) this.ctx.hud.solved();
+    if (move.turns && move.source !== 'scramble' && solved && this.queue.length === 0) this.ctx.hud.solved();
     if (this.scrambling && this.queue.length === 0) {
       this.scrambling = false;
       this.ctx.hud.ready();
@@ -106,14 +120,16 @@ export class CubePuzzle extends Puzzle {
   }
 
   update(dt) {
-    // Pause move consumption while a gesture is selecting its layer.
+    // Pause move consumption throughout a live gesture.
     if (!this.active && this.queue.length && !this.drag) this.beginMove(this.queue.shift());
     if (!this.active) return;
     this.active.elapsed += dt;
-    const duration = this.reducedMotion ? .001 : this.active.source === 'scramble' ? .08 : .2;
+    const duration = this.reducedMotion ? .001 : this.active.duration ?? (this.active.source === 'scramble' ? .08 : .2);
     const t = Math.min(this.active.elapsed / duration, 1);
     const eased = t * t * (3 - 2 * t);
-    this.pivot.rotation[this.active.axis] = this.active.direction * Math.PI / 2 * eased;
+    const start = this.active.startAngle ?? 0;
+    const target = this.active.direction * this.active.turns * Math.PI / 2;
+    this.pivot.rotation[this.active.axis] = start + (target - start) * eased;
     if (t === 1) this.finishMove();
   }
 
@@ -122,15 +138,7 @@ export class CubePuzzle extends Puzzle {
     this.history = [];
     this.scrambling = true;
     this.ctx.hud.scrambling();
-    const names = ['U', 'D', 'L', 'R', 'F', 'B'];
-    let previous = null;
-    for (let i = 0; i < 25; i++) {
-      const candidates = names.filter(name => name !== previous);
-      const name = candidates[Math.floor(Math.random() * candidates.length)];
-      const [axis, layer, direction] = NOTATION[name];
-      this.enqueue({ axis, layer, direction: direction * (Math.random() < .5 ? -1 : 1), source: 'scramble' });
-      previous = name;
-    }
+    for (const move of generateScramble(this.size)) this.enqueue({ ...move, source: 'scramble' });
   }
 
   reset() {
@@ -150,8 +158,17 @@ export class CubePuzzle extends Puzzle {
     this.syncButtons();
   }
 
+  // Undo may stack while earlier undos animate (history is popped at enqueue
+  // time), but not while a user move or scramble is still pending, because
+  // that move's history entry doesn't exist yet.
+  canUndo() {
+    if (this.drag || this.scrambling || !this.history.length) return false;
+    const pending = [this.active, ...this.queue].filter(Boolean);
+    return pending.every(move => move.source === 'undo');
+  }
+
   undo() {
-    if (this.active || this.queue.length || this.drag || !this.history.length) return;
+    if (!this.canUndo()) return;
     const move = this.history.pop();
     this.enqueue({ ...move, direction: -move.direction, source: 'undo' });
   }
@@ -166,19 +183,25 @@ export class CubePuzzle extends Puzzle {
       if (face && face.color !== sticker.userData.color) return false;
       faces.set(key, { color: sticker.userData.color, count: (face?.count ?? 0) + 1 });
     }
-    return faces.size === 6 && [...faces.values()].every(face => face.count === 9);
+    return faces.size === 6 && [...faces.values()].every(face => face.count === this.size ** 2);
   }
 
   syncButtons() {
-    this.ctx.hud.setAvailability({ busy: Boolean(this.active || this.queue.length || this.drag), canUndo: this.history.length > 0 });
+    this.ctx.hud.setAvailability({ busy: Boolean(this.active || this.queue.length || this.drag), canUndo: this.canUndo() });
   }
 
   onKeyDown(event) {
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.code === 'KeyZ') {
+      event.preventDefault();
+      this.undo();
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || this.scrambling || this.drag) return;
     const name = event.code.replace('Key', '');
-    if (!NOTATION[name]) return;
+    if (!NOTATION[name] || (this.size % 2 === 0 && ['M', 'E', 'S'].includes(name))) return;
     event.preventDefault();
-    const [axis, layer, direction] = NOTATION[name];
+    const [axis, side, direction] = NOTATION[name];
+    const layer = side === null ? null : side === 0 ? (this.size - 1) / 2 : side > 0 ? this.size - 1 : 0;
     this.enqueue({ axis, layer, direction: direction * (event.shiftKey ? -1 : 1), source: 'user' });
   }
 
@@ -196,10 +219,10 @@ export class CubePuzzle extends Puzzle {
     const faceNormal = new THREE.Vector3();
     faceNormal[majorAxis] = Math.sign(normal[majorAxis]);
     // Only accept an outer surface (not a side wall glimpsed through a gap).
-    if (Math.round(cubie.position[majorAxis]) !== faceNormal[majorAxis]) return true;
+    if (snapCoordinate(cubie.position[majorAxis], this.size) !== faceNormal[majorAxis] * (this.size - 1) / 2) return true;
     this.drag = {
       pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-      point: hit.point.clone(), normal: faceNormal, cubie,
+      point: hit.point.clone(), normal: faceNormal, cubie, samples: [{ distance: 0, time: event.timeStamp }], angle: 0,
       plane: new THREE.Plane().setFromNormalAndCoplanarPoint(faceNormal, hit.point),
     };
     this.ctx.controls.enabled = false;
@@ -208,29 +231,67 @@ export class CubePuzzle extends Puzzle {
   }
 
   onPointerMove(event, raycaster) {
-    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
-    if (Math.hypot(event.clientX - this.drag.startX, event.clientY - this.drag.startY) < 10) return;
-    const point = raycaster.ray.intersectPlane(this.drag.plane, new THREE.Vector3());
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (!drag.axis && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) return;
+    const point = raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
     if (!point) return;
-    const displacement = point.sub(this.drag.point);
-    const rotation = new THREE.Vector3().crossVectors(this.drag.normal, displacement);
-    const axis = AXES.reduce((best, candidate) => Math.abs(rotation[candidate]) > Math.abs(rotation[best]) ? candidate : best, 'x');
-    if (Math.abs(rotation[axis]) < .08) return;
-    const move = { axis, layer: Math.round(this.drag.cubie.position[axis]), direction: Math.sign(rotation[axis]), source: 'user' };
-    this.drag = null;
-    // The app keeps OrbitControls disabled until this pointer is released.
-    this.enqueue(move);
+    const displacement = point.sub(drag.point);
+    if (!drag.axis) {
+      const rotation = new THREE.Vector3().crossVectors(drag.normal, displacement);
+      const axis = AXES.reduce((best, candidate) => Math.abs(rotation[candidate]) > Math.abs(rotation[best]) ? candidate : best, 'x');
+      if (Math.abs(rotation[axis]) < .0001) return;
+      drag.axis = axis;
+      drag.layer = coordinateToLayer(drag.cubie.position[axis], this.size);
+      const axisVector = new THREE.Vector3();
+      axisVector[axis] = 1;
+      drag.directionVector = new THREE.Vector3().crossVectors(axisVector, drag.normal);
+      drag.selected = this.attachLayer(drag);
+    }
+    const distance = displacement.dot(drag.directionVector);
+    drag.angle = dragToAngle(distance, this.size);
+    this.pivot.rotation[drag.axis] = drag.angle;
+    this.sampleDrag(distance, event.timeStamp);
   }
 
-  onPointerUp(event) {
-    if (!this.drag || event.pointerId === this.drag.pointerId) this.cancelDrag();
+  sampleDrag(distance, time) {
+    this.drag.samples.push({ distance, time });
+    while (this.drag.samples.length > 1 && this.drag.samples[0].time < time - 80) this.drag.samples.shift();
   }
 
-  cancelDrag() {
+  onPointerUp(event, raycaster) {
+    if (!this.drag || event.pointerId !== this.drag.pointerId) return;
+    if (event.type !== 'pointerup') { this.cancelDrag(); return; }
+    if (raycaster) this.onPointerMove(event, raycaster);
+    this.releaseDrag(false);
+  }
+
+  releaseDrag(cancelled) {
+    const drag = this.drag;
+    if (!drag) return;
+    if (drag.axis) {
+      const first = drag.samples[0], last = drag.samples.at(-1);
+      const worldVelocity = last && last.time > first.time ? (last.distance - first.distance) / (last.time - first.time) : 0;
+      const velocity = worldVelocity / quarterTurnDistance(this.size);
+      const quarters = cancelled ? 0 : angleToQuarterTurns(drag.angle, velocity);
+      const target = quarters * Math.PI / 2;
+      this.active = {
+        axis: drag.axis, layer: drag.layer, selected: drag.selected,
+        direction: Math.sign(quarters), turns: Math.abs(quarters), source: 'user',
+        startAngle: drag.angle, elapsed: 0,
+        duration: .09 + .07 * Math.min(1, Math.abs(target - drag.angle) / (Math.PI / 2)),
+      };
+      if (quarters) {
+        this.ctx.hud.userMove();
+        this.ctx.onDragCommit?.();
+      }
+    }
     this.drag = null;
     this.ctx.controls.enabled = true;
     this.syncButtons();
   }
+
+  cancelDrag() { this.releaseDrag(true); }
 
   dispose() {
     this.reset();

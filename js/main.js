@@ -5,6 +5,7 @@ import { puzzles } from './puzzles/registry.js';
 import { HUD } from './ui/hud.js';
 import { initDialogs, hasDialog } from './ui/dialogs.js';
 import { Sound } from './ui/sound.js';
+import { fitMobileCamera, shadowOpacity } from './ui/viewMath.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 initDialogs();
@@ -35,11 +36,17 @@ const activePointers = new Set();
 let lastInteraction = performance.now();
 let introStart = null;
 let solveOrbit = null;
+let viewReset = null;
+let fittedDistance = 19;
+let mobileFit = null;
+let backgroundTap = null;
+let previousTap = null;
 
 function interact() {
   lastInteraction = performance.now();
   introStart = null;
   solveOrbit = null;
+  viewReset = null;
   camera.zoom = 1;
   camera.updateProjectionMatrix();
   if (controls) controls.autoRotate = false;
@@ -65,6 +72,13 @@ function cast(event) {
 canvas.addEventListener('pointerdown', event => {
   if (capturedPointers.size) { event.stopImmediatePropagation(); return; }
   cast(event);
+  currentPuzzle?.group.updateMatrixWorld(true);
+  const onCube = currentPuzzle && raycaster.intersectObjects(currentPuzzle.cubies, true).length > 0;
+  if (onCube || activePointers.size !== 1 || event.button !== 0) {
+    backgroundTap = previousTap = null;
+  } else {
+    backgroundTap = { id: event.pointerId, x: event.clientX, y: event.clientY, start: performance.now(), type: event.pointerType };
+  }
   if (currentPuzzle?.onPointerDown(event, raycaster)) {
     controls.enabled = false;
     capturedPointers.add(event.pointerId);
@@ -74,12 +88,27 @@ canvas.addEventListener('pointerdown', event => {
   }
 }, true);
 canvas.addEventListener('pointermove', event => {
+  if (backgroundTap && Math.hypot(event.clientX - backgroundTap.x, event.clientY - backgroundTap.y) > 6) backgroundTap = previousTap = null;
   if (!capturedPointers.has(event.pointerId)) return;
   cast(event);
   currentPuzzle?.onPointerMove(event, raycaster);
   event.stopImmediatePropagation();
 }, true);
 function release(event) {
+  if (backgroundTap?.id === event.pointerId) {
+    const tap = backgroundTap;
+    backgroundTap = null;
+    cast(event);
+    currentPuzzle?.group.updateMatrixWorld(true);
+    const onCube = currentPuzzle && raycaster.intersectObjects(currentPuzzle.cubies, true).length > 0;
+    const now = performance.now();
+    if (event.type === 'pointerup' && !onCube && now - tap.start < 300 && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= 6) {
+      if (previousTap && previousTap.type === tap.type && now - previousTap.end < 350 && Math.hypot(tap.x - previousTap.x, tap.y - previousTap.y) < 24) {
+        previousTap = null;
+        resetView();
+      } else previousTap = { ...tap, end: now };
+    } else previousTap = null;
+  }
   activePointers.delete(event.pointerId);
   canvas.classList.remove('dragging');
   if (!capturedPointers.delete(event.pointerId)) return;
@@ -91,11 +120,12 @@ function release(event) {
 }
 for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(name, release, true);
 function cancelPointerInteraction() {
+  backgroundTap = previousTap = null;
   activePointers.clear();
   canvas.classList.remove('dragging');
   interact();
   for (const pointerId of capturedPointers) {
-    currentPuzzle?.onPointerUp({ pointerId }, raycaster);
+    currentPuzzle?.onPointerUp({ pointerId, type: 'pointercancel' }, raycaster);
     if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
   }
   capturedPointers.clear();
@@ -108,12 +138,29 @@ controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = .08;
 controls.enablePan = false;
-controls.minPolarAngle = .2;
-controls.maxPolarAngle = Math.PI / 2 - .05;
+controls.minPolarAngle = .05;
+controls.maxPolarAngle = Math.PI - .05;
 controls.target.set(0, 0, 0);
 controls.autoRotateSpeed = .6;
 controls.update();
 controls.saveState();
+
+function resetView() {
+  interact();
+  // Flush residual orbit damping before taking ownership of the camera.
+  controls.enableDamping = false;
+  controls.update();
+  const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  const defaultDistance = mobileFit ? fitMobileCamera({ ...mobileFit, direction: [6, 5, 7] }) : fittedDistance;
+  controls.minDistance = Math.min(controls.minDistance, defaultDistance);
+  controls.maxDistance = Math.max(controls.maxDistance, defaultDistance);
+  const to = new THREE.Spherical().setFromVector3(new THREE.Vector3(6, 5, 7).normalize().multiplyScalar(defaultDistance));
+  to.theta = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
+  if (reducedMotion.matches) {
+    camera.position.setFromSpherical(to).add(controls.target);
+    controls.update();
+  } else viewReset = { start: performance.now(), from, to };
+}
 
 const room = new RoomEnvironment();
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -125,6 +172,9 @@ pmrem.dispose();
 const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
 keyLight.position.set(-3, 7, 5);
 scene.add(keyLight);
+const bottomFill = new THREE.DirectionalLight(0xffffff, .3);
+bottomFill.position.set(0, -5, 0);
+scene.add(bottomFill);
 
 const shadowCanvas = document.createElement('canvas');
 shadowCanvas.width = shadowCanvas.height = 256;
@@ -144,26 +194,65 @@ shadow.position.y = -1.52;
 shadow.scale.y = .85;
 scene.add(shadow);
 
-const ctx = { scene, camera, renderer, controls, hud };
+const ctx = { scene, camera, renderer, controls, hud, onDragCommit: () => sound.click() };
 const nav = document.querySelector('#puzzle-nav');
+const sizeSwitcher = document.querySelector('#size-switcher');
+const headlines = {
+  2: 'Eight pieces. No centers to lean on.',
+  3: 'Twenty-six pieces. One way home.',
+  4: 'Fifty-six pieces. No fixed center.',
+};
 function switchPuzzle(descriptor) {
+  if (currentPuzzle?.size === descriptor.size) return;
+  document.querySelectorAll('.size-outgoing').forEach(node => node.remove());
+  const copy = document.querySelector('#default-headline');
+  copy.getAnimations().forEach(animation => animation.cancel());
+  const outgoing = currentPuzzle && !reducedMotion.matches
+    ? document.querySelector(document.body.dataset.solved === 'true' ? '#result-headline' : '#default-headline').cloneNode(true) : null;
+  cancelPointerInteraction();
   currentPuzzle?.dispose();
   controls.reset();
   hud.reset();
   currentPuzzle = descriptor.create(ctx);
   currentPuzzle.mount();
-  for (const button of nav.querySelectorAll('[data-id]')) button.setAttribute('aria-pressed', String(button.dataset.id === descriptor.id));
+  copy.querySelector('p').replaceChildren(...headlines[descriptor.size].match(/[^.]+\./g).map(sentence => {
+    const line = document.createElement('span');
+    line.textContent = sentence.trim();
+    return line;
+  }));
+  document.querySelector('#slice-help').hidden = descriptor.size % 2 === 0;
+  for (const button of sizeSwitcher.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.id === descriptor.id));
+  history.replaceState(null, '', `#${descriptor.size}`);
+  shadow.position.y = -descriptor.size / 2 - .02;
+  shadow.scale.set(descriptor.size / 3, .85 * descriptor.size / 3, 1);
   resize();
+  if (outgoing) {
+    outgoing.removeAttribute('id');
+    outgoing.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    outgoing.className = 'headline-copy size-outgoing';
+    outgoing.setAttribute('aria-hidden', 'true');
+    document.querySelector('.headline').append(outgoing);
+    const options = { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' };
+    outgoing.animate([{ opacity: 1 }, { opacity: 0 }], options).onfinish = () => outgoing.remove();
+    copy.animate([{ opacity: 0 }, { opacity: 1 }], options);
+  }
 }
+const cubeNav = document.createElement('button');
+cubeNav.textContent = 'Cube';
+cubeNav.setAttribute('aria-pressed', 'true');
+nav.append(cubeNav);
 for (const descriptor of puzzles) {
   const button = document.createElement('button');
   button.dataset.id = descriptor.id;
-  button.textContent = descriptor.id === 'cube-3' ? 'Cube' : descriptor.name;
-  button.addEventListener('click', () => {
-    if (button.getAttribute('aria-pressed') !== 'true') switchPuzzle(descriptor);
-  });
-  nav.append(button);
+  button.textContent = `${descriptor.size}\u00d7${descriptor.size}`;
+  button.addEventListener('click', () => switchPuzzle(descriptor));
+  sizeSwitcher.append(button);
 }
+function restoreSize() {
+  const size = /^#[234]$/.test(location.hash) ? Number(location.hash.slice(1)) : 3;
+  switchPuzzle(puzzles.find(descriptor => descriptor.size === size));
+}
+window.addEventListener('hashchange', restoreSize);
 const SOON = ['Pyramid', 'Tiles'];
 for (const name of SOON) {
   const item = document.createElement('span');
@@ -180,7 +269,7 @@ soonCount.className = 'mobile-soon';
 soonCount.textContent = `\u00b7 ${SOON.length} soon`;
 nav.append(soonCount);
 hud.bind(() => currentPuzzle);
-switchPuzzle(puzzles[0]);
+restoreSize();
 const soundButton = document.querySelector('#sound');
 soundButton.addEventListener('click', async () => {
   soundButton.disabled = true;
@@ -191,6 +280,7 @@ soundButton.addEventListener('click', async () => {
   soundButton.disabled = false;
 });
 document.addEventListener('puzzle:solved', () => {
+  fitHeadline();
   sound.solve();
   if (!reducedMotion.matches) {
     controls.autoRotate = false;
@@ -213,45 +303,70 @@ window.addEventListener('keydown', event => {
   currentPuzzle?.onKeyDown(event);
 });
 
+function fitHeadline() {
+  const { width, height } = viewport.getBoundingClientRect();
+  const headline = document.querySelector('.headline');
+  const bottom = document.querySelector('.bottom-block').getBoundingClientRect();
+  // Preserve the requested 76px type whenever it fits the reserved left column.
+  // Short desktops need smaller type to leave 24px above the statistics.
+  if (width >= 760) {
+    headline.style.fontSize = '76px';
+    const copy = document.querySelector('#default-headline');
+    let size = 76;
+    const available = Math.max(40, bottom.top - height * .24 - 24 - sizeSwitcher.offsetHeight - 20);
+    while ((copy.scrollHeight > available || Math.max(copy.scrollWidth, document.querySelector('#result-headline').scrollWidth) > headline.clientWidth) && size > 16) {
+      headline.style.fontSize = `${--size}px`;
+    }
+  }
+}
+
 function resize() {
   const { width, height } = viewport.getBoundingClientRect();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   const mobile = width < 760;
+  const bottomBlock = document.querySelector('.bottom-block');
   const headline = document.querySelector('.headline');
-  const bottom = document.querySelector('.bottom-block').getBoundingClientRect();
-  // Preserve the requested 76px type whenever it fits the reserved left column.
-  // Short desktops need smaller type to leave 24px above the statistics.
-  if (!mobile) {
-    headline.style.fontSize = '76px';
-    const copy = document.querySelector('#default-headline');
-    let size = 76;
-    const available = Math.max(40, bottom.top - height * .24 - 24);
-    while ((copy.scrollHeight > available || copy.scrollWidth > headline.clientWidth) && size > 16) {
-      headline.style.fontSize = `${--size}px`;
-    }
+  // Mobile: the size switcher heads the bottom block, and the solved headline
+  // takes over that same slot, so solving never overlaps or shifts anything.
+  if (mobile) {
+    bottomBlock.prepend(sizeSwitcher);
+    bottomBlock.prepend(headline);
+  } else {
+    bottomBlock.before(headline);
+    headline.append(sizeSwitcher);
   }
+  // Layout offsets exclude the bottom block's entrance animation translation.
+  const switcherTop = bottomBlock.offsetTop + sizeSwitcher.offsetTop;
+  viewReset = null;
+  fitHeadline();
   let centerX = width * .72;
   let centerY = height * .46;
   let radius = Math.min(height * .259, width * .26 - 16);
   let maxRadius = Math.min(height * .29, width * .26 - 16);
   if (mobile) {
     centerX = width / 2;
-    const top = 76;
-    const floor = Math.max(top + 48, Math.min(height * .55, bottom.top - 76));
+    const top = document.querySelector('.site-header').getBoundingClientRect().bottom + 16;
+    const floor = switcherTop - 16;
     centerY = (top + floor) / 2;
-    radius = Math.max(20, Math.min((floor - top) / 2 - 8, width * .42));
+    radius = Math.max(1, Math.min((floor - top) / 2, width * .39));
     maxRadius = radius;
   }
-  // A 2.56-unit sphere encloses the cube at every azimuth and during turns.
+  // Scale the reference bounding sphere with N; never scale the cube group.
   // Projected sphere radius = focalPixels * R / sqrt(distance^2 - R^2).
   // Desktop left edge is always >= .46W + 16, text ends at .40W - 16.
   const focalPixels = height / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
-  const distanceForRadius = pixels => 2.56 * Math.sqrt(1 + (focalPixels / pixels) ** 2);
-  controls.minDistance = distanceForRadius(maxRadius);
-  controls.maxDistance = distanceForRadius(radius) * 1.35;
-  camera.position.sub(controls.target).normalize().multiplyScalar(distanceForRadius(radius)).add(controls.target);
+  const distanceForRadius = pixels => currentPuzzle.boundingRadius * Math.sqrt(1 + (focalPixels / pixels) ** 2);
+  const direction = camera.position.clone().sub(controls.target).normalize();
+  mobileFit = mobile ? {
+    width, height, freeHeight: Math.max(1, switcherTop - document.querySelector('.site-header').getBoundingClientRect().bottom - 32),
+    size: currentPuzzle.size,
+  } : null;
+  fittedDistance = mobileFit ? fitMobileCamera({ ...mobileFit, direction: direction.toArray() }) : distanceForRadius(radius);
+  controls.minDistance = mobile ? fittedDistance : distanceForRadius(maxRadius);
+  controls.maxDistance = fittedDistance * 1.35;
+  camera.position.copy(direction).multiplyScalar(fittedDistance).add(controls.target);
   camera.clearViewOffset();
   camera.setViewOffset(width, height, width / 2 - centerX, height / 2 - centerY, width, height);
   camera.updateProjectionMatrix();
@@ -281,9 +396,20 @@ renderer.setAnimationLoop(() => {
     camera.updateProjectionMatrix();
     if (t === 1) { introStart = null; camera.zoom = 1; camera.updateProjectionMatrix(); }
   }
-  const idle = !reducedMotion.matches && !solveOrbit && now - lastInteraction >= 6000 && !activePointers.size && !hasDialog() && !currentPuzzle?.active && !currentPuzzle?.queue?.length;
+  const idle = !reducedMotion.matches && !solveOrbit && !viewReset && now - lastInteraction >= 6000 && !activePointers.size && !hasDialog() && !currentPuzzle?.active && !currentPuzzle?.queue?.length;
   controls.autoRotate = idle;
-  controls.enableDamping = !idle && !solveOrbit && !reducedMotion.matches;
+  controls.enableDamping = !idle && !solveOrbit && !viewReset && !reducedMotion.matches;
+  if (viewReset) {
+    const t = Math.min((now - viewReset.start) / 500, 1);
+    const { from, to } = viewReset;
+    const amount = ease(t);
+    camera.position.setFromSpherical(new THREE.Spherical(
+      THREE.MathUtils.lerp(from.radius, to.radius, amount),
+      THREE.MathUtils.lerp(from.phi, to.phi, amount),
+      THREE.MathUtils.lerp(from.theta, to.theta, amount),
+    )).add(controls.target);
+    if (t === 1) { viewReset = null; lastInteraction = now; }
+  }
   if (solveOrbit) {
     const t = Math.min((now - solveOrbit.start) / 1800, 1);
     const spherical = solveOrbit.spherical.clone();
@@ -297,6 +423,8 @@ renderer.setAnimationLoop(() => {
   if (beginningTurn) sound.click();
   currentPuzzle?.update(dt);
   hud.update();
+  shadow.material.opacity = shadowOpacity(camera.position.y - controls.target.y, currentPuzzle.boundingRadius, shadow.position.y - controls.target.y);
+  shadow.visible = camera.position.y > shadow.position.y;
   renderer.render(scene, camera);
 });
 canvas.addEventListener('webglcontextlost', event => {

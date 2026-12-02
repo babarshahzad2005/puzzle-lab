@@ -1,5 +1,7 @@
 import { CubePuzzle } from './cube/CubePuzzle.js';
 
-export const puzzles = [
-  { id: 'cube-3', name: 'Cube 3×3', description: 'Six colors. Endless possibilities.', create: ctx => new CubePuzzle(ctx) },
-];
+export const puzzles = [2, 3, 4].map(size => ({
+  id: `cube-${size}`, size, name: `Cube ${size}\u00d7${size}`,
+  description: 'Six colors. Endless possibilities.',
+  create: ctx => new CubePuzzle(ctx, size),
+}));

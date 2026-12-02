@@ -1,7 +1,7 @@
 // Dependency-free state checks. These do not substitute for browser/WebGL QA.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HUD } from '../js/ui/hud.js';
+import { HUD, moveLabel } from '../js/ui/hud.js';
 import { initDialogs, openDialog, closeDialog, hasDialog } from '../js/ui/dialogs.js';
 import { Sound } from '../js/ui/sound.js';
 
@@ -20,7 +20,7 @@ class Element extends EventTarget {
   querySelectorAll(selector) { return selector === '[data-close]' ? [] : this.children.filter(child => !child.disabled); }
   getClientRects() { return [1]; }
 }
-const ids = ['timer', 'moves', 'status', 'scramble', 'reset', 'undo', 'solved-detail', 'default-headline', 'result-headline', 'hint', 'help-dialog', 'open-help'];
+const ids = ['timer', 'moves', 'move-label', 'status', 'scramble', 'reset', 'undo', 'solved-detail', 'default-headline', 'result-headline', 'hint', 'help-dialog', 'open-help'];
 const nodes = Object.fromEntries(ids.map(id => [id, new Element()]));
 const dialogs = [nodes['help-dialog']];
 const doc = new EventTarget();
@@ -57,7 +57,8 @@ test('HUD preserves free play, arming, elapsed timing, solve freeze and replay',
   assert.equal(nodes.hint.classList.has('used'), true);
   assert.equal(nodes.moves.textContent, '0'); assert.equal(nodes.timer.textContent, '00:00.0');
   hud.setAvailability({ busy: true, canUndo: true });
-  assert.equal(nodes.scramble.disabled, true); assert.equal(nodes.undo.disabled, true);
+  // Undo stays enabled while busy so rapid clicks can queue (the puzzle decides canUndo).
+  assert.equal(nodes.scramble.disabled, true); assert.equal(nodes.undo.disabled, false);
   assert.equal(nodes.reset.disabled, false);
   hud.setAvailability({ busy: false, canUndo: true }); assert.equal(nodes.undo.disabled, false);
   hud.setAvailability({ busy: false, canUndo: false }); assert.equal(nodes.undo.disabled, true);
@@ -84,4 +85,14 @@ test('audio stays off by default and unsupported audio fails quietly', async () 
   const sound = new Sound(); assert.equal(sound.enabled, false);
   sound.click(); sound.solve();
   assert.equal(await sound.toggle(), false);
+});
+
+test('move labels use singular only for one', () => {
+  for (const [count, label] of [[0, 'moves'], [1, 'move'], [2, 'moves'], [100, 'moves']]) assert.equal(moveLabel(count), label);
+  const hud = new HUD(); hud.ready(); hud.userMove();
+  assert.equal(nodes['move-label'].textContent, 'move');
+  hud.solved();
+  assert.match(nodes['solved-detail'].textContent, /^1 move, /);
+  hud.reset();
+  assert.equal(nodes['move-label'].textContent, 'moves');
 });

@@ -1,3 +1,5 @@
+export const moveLabel = count => count === 1 ? 'move' : 'moves';
+
 export class HUD {
   constructor() {
     this.timer = document.querySelector('#timer');
@@ -24,6 +26,7 @@ export class HUD {
     this.showResult(false);
     this.status.textContent = 'Free play';
     this.counter.textContent = '0';
+    document.querySelector('#move-label').textContent = moveLabel(0);
     this.update();
     document.dispatchEvent(new CustomEvent('puzzle:reset'));
   }
@@ -37,8 +40,19 @@ export class HUD {
       this.startedAt = performance.now();
       this.status.textContent = 'Solving';
     }
-    this.counter.textContent = String(++this.moves);
+    this.setMoves(this.moves + 1);
     document.dispatchEvent(new CustomEvent('puzzle:user-move'));
+  }
+  // Undo takes a move back; it never starts the timer.
+  undoMove() {
+    this.showResult(false);
+    this.setMoves(Math.max(0, this.moves - 1));
+    document.dispatchEvent(new CustomEvent('puzzle:user-move'));
+  }
+  setMoves(count) {
+    this.moves = count;
+    this.counter.textContent = String(count);
+    document.querySelector('#move-label').textContent = moveLabel(count);
   }
   solved() {
     if (!this.armed || this.startedAt === null) return;
@@ -47,7 +61,7 @@ export class HUD {
     this.armed = false;
     this.update();
     this.status.textContent = 'Solved';
-    document.querySelector('#solved-detail').textContent = `${this.moves} moves, ${this.format(this.elapsed, true)}.`;
+    document.querySelector('#solved-detail').textContent = `${this.moves} ${moveLabel(this.moves)}, ${this.format(this.elapsed, true)}.`;
     this.showResult(true);
     document.dispatchEvent(new CustomEvent('puzzle:solved'));
   }
@@ -63,7 +77,8 @@ export class HUD {
   }
   setAvailability({ busy, canUndo }) {
     this.buttons.scramble.disabled = busy;
-    this.buttons.undo.disabled = busy || !canUndo;
+    // Undo stays clickable during undo animations so rapid clicks queue up.
+    this.buttons.undo.disabled = !canUndo;
     document.dispatchEvent(new CustomEvent('puzzle:availability'));
   }
 }

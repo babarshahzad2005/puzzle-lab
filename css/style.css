@@ -37,6 +37,8 @@ button:not(:disabled):hover { text-decoration: underline; text-underline-offset:
 .headline-copy { transition: opacity 300ms var(--ease); }
 .headline h1, .headline p { font: inherit; margin: 0; }
 .headline p { color: var(--ink-3); max-width: 9.5em; }
+.headline p > span { display: block; white-space: nowrap; }
+#solved-detail { white-space: nowrap; }
 .headline .result { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
 body[data-solved="true"] #default-headline { opacity: 0; visibility: hidden; transition: opacity 300ms var(--ease), visibility 0s 300ms; }
 body[data-solved="true"] .headline .result { opacity: 1; visibility: visible; }
@@ -68,8 +70,10 @@ body.loaded #viewport canvas { animation: cube-entrance 800ms var(--ease) both; 
   #puzzle-nav { gap: 6px; }
   .soon-item { display: none; }
   .mobile-soon { display: inline; }
-  .headline { display: none; top: auto; bottom: calc(env(safe-area-inset-bottom) + 220px); width: calc(100vw - 40px); font-size: 44px !important; }
+  /* Lives inside .bottom-block on mobile, over the size switcher's 40px slot. */
+  .headline { display: none; position: absolute; top: 0; left: 0; width: 100%; font-size: 28px !important; line-height: 28px; }
   body[data-solved="true"] .headline { display: block; }
+  body[data-solved="true"] #size-switcher { visibility: hidden; }
   .headline .result { position: static; }
   #default-headline, .headline .result p { display: none; }
   .bottom-block { bottom: calc(20px + env(safe-area-inset-bottom)); }
@@ -80,4 +84,14 @@ body.loaded #viewport canvas { animation: cube-entrance 800ms var(--ease) both; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .primary:not(:disabled):active { transform: none; }
+}
+
+#size-switcher { display: flex; gap: 20px; margin-top: 20px; pointer-events: auto; line-height: 20px; letter-spacing: normal; }
+#size-switcher button { font-size: 15px; font-weight: 500; color: var(--ink-2); }
+#size-switcher button:hover { color: var(--ink); text-decoration: none; }
+#size-switcher button[aria-pressed="true"] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.headline .size-outgoing { position: absolute; top: 0; left: 0; width: 100%; }
+.help-row[hidden] { display: none; }
+@media (width < 760px) {
+  #size-switcher { margin: 0 0 20px; }
 }

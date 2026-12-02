@@ -25,12 +25,13 @@
   <main>
     <section id="viewport" aria-label="Interactive 3D puzzle"><div id="loading" role="status">Loading cube&hellip;</div></section>
     <div class="headline" aria-live="polite">
-      <div class="headline-copy" id="default-headline"><h1>The Cube.</h1><p>Twenty-six pieces. One way home.</p></div>
+      <div class="headline-copy" id="default-headline"><h1>The Cube.</h1><p><span>Twenty-six pieces.</span><span>One way home.</span></p></div>
       <div class="headline-copy result" id="result-headline" aria-hidden="true"><h1>Solved.</h1><p id="solved-detail"></p></div>
     </div>
+    <nav id="size-switcher" aria-label="Cube size"></nav>
     <section class="bottom-block" aria-label="Solve statistics and actions">
       <output id="timer" class="number" aria-label="Elapsed time" aria-live="off">00:00.0</output>
-      <p class="session number"><output id="moves" class="number" aria-label="Move count">0</output> moves &middot; <output id="status" role="status">Free play</output></p>
+      <p class="session number"><output id="moves" class="number" aria-label="Move count">0</output> <span id="move-label">moves</span> &middot; <output id="status" role="status">Free play</output></p>
       <nav class="actions" aria-label="Puzzle actions">
         <button id="scramble" class="primary" disabled>Scramble</button>
         <button id="undo" disabled>Undo</button>
@@ -43,12 +44,14 @@
   <dialog id="help-dialog" aria-labelledby="help-title">
     <h2 id="help-title">Controls</h2>
     <div class="help-row"><span>Drag a face</span><span>Turn a layer</span></div>
-    <div class="help-row"><span>Drag background</span><span>Orbit</span></div>
+    <div class="help-row"><span>Drag background</span><span>Look around</span></div>
+    <div class="help-row"><span>Double-click background</span><span>Reset view</span></div>
     <div class="help-row"><span>Scroll</span><span>Zoom</span></div>
     <div class="help-row"><span class="number">U D L R F B</span><span>Turn faces</span></div>
     <div class="help-row"><span class="number">Shift + key</span><span>Reverse</span></div>
-    <div class="help-row"><span class="number">M E S</span><span>Slices</span></div>
+    <div class="help-row" id="slice-help"><span class="number">M E S</span><span>Slices</span></div>
     <div class="help-row"><span class="number">X Y Z</span><span>Rotate cube</span></div>
+    <div class="help-row"><span class="number">Ctrl Z</span><span>Undo</span></div>
     <div class="help-row"><span>Sound</span><button id="sound" aria-label="Enable sound" aria-pressed="false">Off</button></div>
   </dialog>
   <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>

@@ -1,0 +1,29 @@
+# Puzzle Lab — release checklist
+
+Every round must pass all of this in a real browser before it is shown to the owner.
+Test as a player, not as a developer: no console tricks count as "the player can do it".
+
+## 1. Can a player actually solve it? (per puzzle, per size)
+- [ ] Mouse only (no keyboard): every face, including the bottom and back, can be brought into view and turned.
+- [ ] Touch only (mobile viewport, no keyboard): same as above.
+- [ ] Keyboard only: every move in the help sheet works.
+- [ ] Scramble → solve by hand → "Solved." appears with correct time and moves.
+- [ ] Undo reverses exactly the last move; Reset restores solved; nothing gets stuck mid-turn.
+- [ ] You can never get "lost": there is an obvious way back to the default view.
+
+## 2. Does it feel right?
+- [ ] Drag turns follow the pointer; release snaps cleanly; flicks work; tiny drags don't count.
+- [ ] Orbit vs face-drag never confused (drag on a sticker never orbits, drag on background never turns).
+- [ ] No jitter, flicker, z-fighting, shadow artifacts from any camera angle (top, side, underneath).
+- [ ] Rapid input (mashing keys, double drags, scramble during a turn) doesn't break state.
+
+## 3. Does it look right?
+- [ ] Desktop 1280×720, 1920×1080, 2560×1440; mobile 390×844; small laptop 1036×580.
+- [ ] Text never overlaps the puzzle; nothing clipped; page never scrolls.
+- [ ] Colors distinct (white vs yellow, red vs orange) from every angle.
+- [ ] Every UI state screenshot-checked: idle, scrambling, solving, solved, help open, each size.
+
+## 4. Hygiene
+- [ ] No console errors or warnings.
+- [ ] `node --check` all JS; `node --test tests/` passes.
+- [ ] Committed to git only after the above passes.
