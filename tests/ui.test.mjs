@@ -96,3 +96,22 @@ test('move labels use singular only for one', () => {
   hud.reset();
   assert.equal(nodes['move-label'].textContent, 'moves');
 });
+
+test('HUD records only running armed solves, once, with the new-best headline', () => {
+  const hud = new HUD();
+  const recorded = [];
+  hud.onSolve = solve => { recorded.push(solve); return true; };
+  hud.userMove(); hud.solved();
+  assert.equal(recorded.length, 0);
+  hud.scrambling(); hud.ready(); hud.solved();
+  assert.equal(recorded.length, 0);
+  time = 100000; hud.userMove();
+  time = 107399; hud.solved(); hud.solved();
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].time, 7399);
+  assert.equal(recorded[0].moves, 1);
+  assert.ok(Number.isSafeInteger(recorded[0].at));
+  assert.equal(nodes['solved-detail'].textContent, '1 move, 7.3s. A new best.');
+  hud.reset(); hud.solved();
+  assert.equal(recorded.length, 1);
+});

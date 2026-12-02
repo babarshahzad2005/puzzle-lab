@@ -3,3 +3,4 @@ import './cubeMath.test.mjs';
 import './cubeMoves.test.mjs';
 import './ui.test.mjs';
 import './viewMath.test.mjs';
+import './stats.test.mjs';

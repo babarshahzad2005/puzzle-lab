@@ -32,6 +32,7 @@
     <section class="bottom-block" aria-label="Solve statistics and actions">
       <output id="timer" class="number" aria-label="Elapsed time" aria-live="off">00:00.0</output>
       <p class="session number"><output id="moves" class="number" aria-label="Move count">0</output> <span id="move-label">moves</span> &middot; <output id="status" role="status">Free play</output></p>
+      <button id="open-history" class="number" aria-label="Solve history" aria-haspopup="dialog" hidden></button>
       <nav class="actions" aria-label="Puzzle actions">
         <button id="scramble" class="primary" disabled>Scramble</button>
         <button id="undo" disabled>Undo</button>
@@ -53,6 +54,11 @@
     <div class="help-row"><span class="number">X Y Z</span><span>Rotate cube</span></div>
     <div class="help-row"><span class="number">Ctrl Z</span><span>Undo</span></div>
     <div class="help-row"><span>Sound</span><button id="sound" aria-label="Enable sound" aria-pressed="false">Off</button></div>
+  </dialog>
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <h2 id="history-title">History</h2>
+    <div id="history-rows"></div>
+    <div id="history-footer" class="help-row"></div>
   </dialog>
   <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>
   <script type="module">

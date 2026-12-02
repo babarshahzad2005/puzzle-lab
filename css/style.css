@@ -44,21 +44,31 @@ body[data-solved="true"] #default-headline { opacity: 0; visibility: hidden; tra
 body[data-solved="true"] .headline .result { opacity: 1; visibility: visible; }
 .bottom-block { position: fixed; bottom: var(--margin); left: var(--margin); }
 #timer { display: block; font-size: 56px; line-height: 1; letter-spacing: -.03em; }
-.session { margin: 8px 0 28px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
-.actions { display: flex; gap: 28px; align-items: center; }
+.session { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+#open-history { display: block; font-size: 14px; line-height: 20px; color: var(--ink-3); }
+#open-history[hidden] { display: none; }
+#open-history:hover, #open-history.new-best { color: var(--ink); }
+.actions { display: flex; gap: 28px; align-items: center; margin-top: 28px; }
 .primary { height: 44px; padding: 0 22px; border-radius: 22px; background: var(--ink); color: var(--bg); transition: background 150ms var(--ease), transform 150ms var(--ease); }
 .primary:not(:disabled):hover { background: #2A2A2A; text-decoration: none; }
 .primary:not(:disabled):active { transform: scale(.97); }
 #hint { font-size: 13px; line-height: 18px; color: var(--ink-3); margin: 12px 0 0; transition: opacity 400ms var(--ease); }
 #hint.used { opacity: 0; }
 #open-help { position: fixed; right: var(--margin); bottom: var(--margin); width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; font-weight: 400; }
-#help-dialog { position: fixed; inset: auto var(--margin) calc(var(--margin) + 52px) auto; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 112px); margin: 0; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 30px 60px -20px rgba(0,0,0,.18); }
-#help-dialog::backdrop { background: transparent; }
-#help-title { font-size: 15px; font-weight: 600; margin: 0 0 16px; }
+#help-dialog, #history-dialog { position: fixed; inset: auto var(--margin) calc(var(--margin) + 52px) auto; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 112px); margin: 0; padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 30px 60px -20px rgba(0,0,0,.18); }
+#help-dialog::backdrop, #history-dialog::backdrop { background: transparent; }
+#help-title, #history-title { font-size: 15px; font-weight: 600; margin: 0 0 16px; }
 .help-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
 .help-row > :first-child { color: var(--ink-2); }
 .help-row:last-child { border: 0; padding-bottom: 0; }
 #sound { font-size: 14px; font-weight: 400; }
+.history-result { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.history-result small { color: var(--ink-3); font-size: 11px; }
+.history-moves { color: var(--ink-2); }
+#history-dialog .number { font-family: "Geist", sans-serif; }
+#history-rows .help-row:last-child { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+#history-footer { justify-content: flex-start; }
+#history-footer button { font-size: 14px; font-weight: 400; }
 body.loaded #default-headline h1, body.loaded #default-headline p, body.loaded .bottom-block { animation: entrance 600ms var(--ease) both; }
 body.loaded #default-headline p { animation-delay: 70ms; }
 body.loaded .bottom-block { animation-delay: 140ms; }
@@ -79,7 +89,7 @@ body.loaded #viewport canvas { animation: cube-entrance 800ms var(--ease) both; 
   .bottom-block { bottom: calc(20px + env(safe-area-inset-bottom)); }
   #timer { font-size: 40px; }
   #open-help { bottom: calc(20px + env(safe-area-inset-bottom)); }
-  #help-dialog { left: 12px; right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); width: auto; }
+  #help-dialog, #history-dialog { left: 12px; right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

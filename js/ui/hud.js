@@ -1,3 +1,5 @@
+import { formatTime } from '../stats/statsMath.js';
+
 export const moveLabel = count => count === 1 ? 'move' : 'moves';
 
 export class HUD {
@@ -61,14 +63,14 @@ export class HUD {
     this.armed = false;
     this.update();
     this.status.textContent = 'Solved';
-    document.querySelector('#solved-detail').textContent = `${this.moves} ${moveLabel(this.moves)}, ${this.format(this.elapsed, true)}.`;
+    const newBest = this.onSolve?.({ time: this.elapsed, moves: this.moves, at: Date.now() });
+    document.querySelector('#solved-detail').textContent = `${this.moves} ${moveLabel(this.moves)}, ${formatTime(this.elapsed)}.${newBest ? ' A new best.' : ''}`;
     this.showResult(true);
     document.dispatchEvent(new CustomEvent('puzzle:solved'));
   }
   format(ms, compact = false) {
+    if (compact) return formatTime(ms);
     const tenths = Math.floor(ms / 100);
-    if (compact && tenths < 600) return `${Math.floor(tenths / 10)}.${tenths % 10}s`;
-    if (compact) return `${Math.floor(tenths / 600)}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
     return `${String(Math.floor(tenths / 600)).padStart(2, '0')}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
   }
   update() {

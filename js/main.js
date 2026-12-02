@@ -5,6 +5,7 @@ import { puzzles } from './puzzles/registry.js';
 import { HUD } from './ui/hud.js';
 import { initDialogs, hasDialog } from './ui/dialogs.js';
 import { Sound } from './ui/sound.js';
+import { Stats } from './ui/stats.js';
 import { fitMobileCamera, shadowOpacity } from './ui/viewMath.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,6 +28,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, .1, 100);
 camera.position.set(6, 5, 7).normalize().multiplyScalar(19);
 const hud = new HUD();
+const stats = new Stats();
+hud.onSolve = solve => stats.record(solve);
 let currentPuzzle;
 let controls;
 const raycaster = new THREE.Raycaster();
@@ -215,6 +218,7 @@ function switchPuzzle(descriptor) {
   hud.reset();
   currentPuzzle = descriptor.create(ctx);
   currentPuzzle.mount();
+  stats.select(descriptor);
   copy.querySelector('p').replaceChildren(...headlines[descriptor.size].match(/[^.]+\./g).map(sentence => {
     const line = document.createElement('span');
     line.textContent = sentence.trim();
@@ -280,7 +284,7 @@ soundButton.addEventListener('click', async () => {
   soundButton.disabled = false;
 });
 document.addEventListener('puzzle:solved', () => {
-  fitHeadline();
+  resize();
   sound.solve();
   if (!reducedMotion.matches) {
     controls.autoRotate = false;
@@ -374,6 +378,7 @@ function resize() {
   controls.update();
 }
 new ResizeObserver(resize).observe(viewport);
+document.addEventListener('stats:layout', resize);
 document.fonts.ready.then(resize);
 // Evaluate the same cubic-bezier(.2,.7,.2,1) used by CSS.
 function ease(t) {

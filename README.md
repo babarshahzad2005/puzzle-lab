@@ -28,6 +28,10 @@ The size switcher sits under the desktop headline and above the mobile timer. Se
 
 The help button opens a native modal sheet with controls and an Off/On sound toggle. Escape and outside clicks close it, focus stays inside while open, and focus returns to the help button. Sound defaults off and uses quiet synthesized layer clicks and a solve chime. The first user layer move permanently hides the hint for the page session, including across resets and scrambles.
 
+## Personal bests
+
+Timed solves after a scramble are saved locally per cube size (up to 100); free play is never recorded. Below the session line, Best shows the fastest saved solve and Avg of 5 drops the fastest and slowest of the latest five, averaging the middle three. Times truncate to tenths. Select this line to open the latest 20 solves and clear just the current size with an inline confirmation. A new best appears in the solved headline, or briefly in the mobile stats line. Storage failures are silent; history stays on this browser and device.
+
 ## Play
 
 - Drag a visible cubie face to turn its layer live. At 6px the axis and layer lock; 1.6 world units turn 90 degrees, capped at 180 degrees either way. Release snaps to the nearest quarter turn, with a directional flick above 0.003 world units/ms over the last approximately 80ms rounding onward once the angle reaches 20% of a quarter turn. Settling takes 90-160ms; pointer cancellation or window blur returns the layer to zero without a move. Drag the background to orbit. Scroll or pinch on the background to zoom. The first face gesture owns its pointer until release.
