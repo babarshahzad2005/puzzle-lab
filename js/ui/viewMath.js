@@ -22,10 +22,8 @@ export function fitMobileCamera({ width, height, freeHeight, size, boundingRadiu
   return distance;
 }
 
-export function shadowOpacity(cameraY, radius, planeY, upright = 1) {
-  const floorFade = Math.max(0, Math.min(1, (cameraY - planeY) / (.5 * radius - planeY)));
-  const t = Math.max(0, Math.min(1, (upright - .3) / .3));
-  return floorFade * t * t * (3 - 2 * t);
+export function shadowOpacity(cameraY, radius, planeY) {
+  return Math.max(0, Math.min(1, (cameraY - planeY) / (.5 * radius - planeY)));
 }
 
 // Perspective silhouette fit, including its asymmetric offset from the origin.

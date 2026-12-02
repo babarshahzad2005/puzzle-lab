@@ -28,16 +28,15 @@ Test as a player, not as a developer: no console tricks count as "the player can
 - [ ] `node --check` all JS; `node --test tests/` passes.
 - [ ] Committed to git only after the above passes.
 
-## 5. Free view rotation (Chrome QA pending)
-- [ ] Repeated upward, sideways and diagonal background drags tumble without stops; speed is about 180 degrees per 360 CSS pixels.
-- [ ] Release coasts smoothly; a fresh pointerdown on either puzzle, background or UI immediately stops motion. Cancel, blur and help opening leave no captured gesture behind.
-- [ ] Pinch zoom and two-finger roll work together; lifting either finger resumes single-finger tumbling without jumps. Wheel/pinch obey zoom bounds, including mobile Pyramid.
-- [ ] Cube (all sizes) and Pyramid face drags follow the pointer upside-down, rolled 90 degrees and at arbitrary angles. Face gestures never rotate the camera.
-- [ ] Background double-click/double-tap returns to the default upright view in 500ms; reduced motion resets instantly. Face double-taps do not reset the view.
-- [ ] After six quiet seconds, idle rotation follows the current screen vertical; solve celebration makes one full turn in 1.8s. Any input stops either animation.
-- [ ] Key lighting stays upper-left-front at every orientation; all sticker colors remain readable. The floor shadow fades below the floor and when rolled/inverted, without appearing above the puzzle.
-- [ ] Rolled mobile Pyramid fits and centers correctly, retains pinch zoom, and resets without a distance jump. Check all existing viewport sizes.
-- [ ] Help says “Turn the view”; “Two-finger twist — Roll” appears only on coarse pointers.
+## 5. View orbit (level product viewer)
+- [ ] Horizontal background drags spin the puzzle all the way round with no stop; vertical drags tilt and stop softly at the limit (Cube/Pyramid −80°…+80° so the bottom face is fully visible; Tiles 20°…88°). The horizon never rolls and the puzzle is never upside down.
+- [ ] Release coasts smoothly and eases into the tilt limit without a jolt; any new pointerdown stops motion. Cancel, blur and help opening leave no captured gesture behind.
+- [ ] Pinch and wheel zoom obey bounds; two fingers never rotate.
+- [ ] Face drags (all cube sizes, Pyramid) and tile drags follow the pointer at every allowed angle, including looking up from below.
+- [ ] Background double-click/double-tap eases back to the default view in 500ms (shortest way round); reduced motion resets instantly. Face/tile double-taps never reset.
+- [ ] After six quiet seconds the idle spin turns around the vertical only; the solve celebration makes one full turn in 1.8s. Any input stops either.
+- [ ] Key light stays upper-left-front at every angle; floor shadow fades when looking from below.
+- [ ] Help says "Turn the view"; no roll/twist row anywhere.
 
 ## 6. Tiles (Chrome QA pending; no CDN in the sandbox)
 - [ ] Cube, Pyramid and Tiles are real nav buttons; no Soon entry/counter. Tiles initially opens 4×4 and remembers its size across family switches. Check #tiles, #tiles-3, #tiles-4, #tiles-5; legacy cube/Pyramid hashes and unknown → #3 remain correct.

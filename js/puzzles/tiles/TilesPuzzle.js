@@ -6,6 +6,7 @@ import { createState, indexToCell, slide, isSolved, scramble, arrowTileIndex, co
 export class TilesPuzzle extends Puzzle {
   constructor(ctx, size = 4) {
     super(ctx);
+    this.viewLimits = { minElevation: 20, maxElevation: 88 };
     this.size = size;
     this.state = createState(size);
     this.group = new THREE.Group();

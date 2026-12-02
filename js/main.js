@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FreeView } from './ui/freeView.js';
+import { OrbitView } from './ui/orbitView.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { puzzles, puzzleHash, puzzleForHash } from './puzzles/registry.js';
 import { HUD } from './ui/hud.js';
@@ -55,7 +55,7 @@ function interact(event) {
   if (controls) {
     controls.turntable = false;
     controls.animation = null;
-    if (event?.type !== 'pointermove') controls.velocity = [0, 0, 0];
+    if (event?.type !== 'pointermove') controls.velocity = [0, 0];
   }
 }
 window.addEventListener('pointerdown', event => { interact(); activePointers.add(event.pointerId); }, true);
@@ -75,7 +75,7 @@ function cast(event) {
   raycaster.setFromCamera(pointer, camera);
 }
 
-// Capture-phase listeners run before FreeView sees the gesture.
+// Capture-phase listeners run before OrbitView sees the gesture.
 canvas.addEventListener('pointerdown', event => {
   if (capturedPointers.size) { event.stopImmediatePropagation(); return; }
   cast(event);
@@ -142,8 +142,9 @@ function cancelPointerInteraction() {
 window.addEventListener('blur', cancelPointerInteraction);
 document.addEventListener('ui:modal-open', cancelPointerInteraction);
 
-controls = new FreeView(camera, canvas, {
+controls = new OrbitView(camera, canvas, {
   reducedMotion: () => reducedMotion.matches,
+  getViewLimits: () => currentPuzzle?.viewLimits,
   onRest: () => { lastInteraction = performance.now(); },
 });
 
@@ -431,7 +432,7 @@ renderer.setAnimationLoop(() => {
   if (beginningTurn) sound.click();
   currentPuzzle?.update(dt);
   hud.update();
-  shadow.material.opacity = shadowOpacity(camera.position.y - controls.target.y, currentPuzzle.boundingRadius, shadow.position.y - controls.target.y, controls.basis.up[1]);
+  shadow.material.opacity = shadowOpacity(camera.position.y - controls.target.y, currentPuzzle.boundingRadius, shadow.position.y - controls.target.y);
   shadow.visible = camera.position.y > shadow.position.y;
   keyLight.position.set(-3, 7, 5).applyQuaternion(camera.quaternion).add(controls.target);
   keyLight.target.position.copy(controls.target);

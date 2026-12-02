@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createState, isSolvable } from '../js/puzzles/tiles/tilesMath.js';
 import { fitVerticesCamera } from '../js/ui/viewMath.js';
-import { cameraBasis, axisAngle } from '../js/ui/freeViewMath.js';
+import { orbitBasis } from '../js/ui/orbitViewMath.js';
 
 class Vector3 {
   constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
@@ -92,8 +92,8 @@ test('Tiles shuffle is one 500ms animation, arms only at completion, reset cance
 test('Tiles tray silhouette fits mobile bounds at arbitrary orientations and all sizes', () => {
   for (const size of [3, 4, 5]) {
     const { puzzle } = fixture(size);
-    for (const angle of [0, .5, 1.7, Math.PI]) {
-      const basis = cameraBasis(axisAngle([1, 2, 3], angle));
+    for (const angle of [0, .5, 1.7, Math.PI]) for (const elevation of [20, 55, 88]) {
+      const basis = orbitBasis(angle, elevation*Math.PI/180);
       const fit = fitVerticesCamera({ vertices: puzzle.fitVertices, direction: basis.back, ...basis,
         focal: 844 / (2 * Math.tan(Math.PI / 12)), width: 390 * .78, height: 450 });
       assert.ok(fit.width <= 390 * .78 + 1e-8); assert.ok(fit.height <= 450 + 1e-8);
