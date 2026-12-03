@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { reducedMotion } from '../ui/motion.js';
-import { normals, dot, cross } from './cubeState.js';
+import { normals, dot, cross, edgeNames, cornerNames, edgeSlots, cornerSlots, colors } from './cubeState.js';
 
 const FADED = new THREE.Color(0xBDBAB3);
 const FADE_KEEP = .1;
@@ -79,6 +79,36 @@ export class LearnView {
     });
     this.dialogObserver.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   }
+  setTeaching(focus, frame, rung) {
+    this.focus = rung >= 1 ? focus : null;
+    const key = JSON.stringify([focus?.target, frame, rung >= 2]);
+    if (key === this.targetKey) return;
+    this.targetKey = key;
+    if (this.targetOutline) {
+      for (const child of this.targetOutline.children) { child.geometry.dispose(); child.material.dispose(); }
+      this.puzzle.group.remove(this.targetOutline);
+    }
+    this.targetOutline = new THREE.Group(); this.puzzle.group.add(this.targetOutline);
+    if (!focus?.target || rung < 2) return;
+    const { kind, slot } = focus.target;
+    const slots = kind === 'edge' ? edgeSlots : cornerSlots;
+    const p = slots[slot * (kind === 'edge' ? 2 : 3)]?.p; // slots lists stickers, 2 per edge / 3 per corner
+    if (!p) return;
+    const transform = v => frame ? v.map((_, i) => frame.reduce((sum, axis, j) => sum + axis[i]*v[j], 0)) : v;
+    for (const face of slots.filter(s => s.p.every((v, i) => v === p[i]))) {
+      const n = face.n, u = Math.abs(n[0]) ? [0,1,0] : [1,0,0], v = cross(n,u);
+      // A solid ink frame lying on the slot's sticker (WebGL lines are 1px and vanish).
+      const square = (h) => [[-h,-h],[h,-h],[h,h],[-h,h]].map(([a,b]) => new THREE.Vector2(a, b));
+      // Inset on the sticker itself: the body around stickers is already black.
+      const shape = new THREE.Shape(square(.36)); shape.holes.push(new THREE.Path(square(.29).reverse()));
+      const frameMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: 0x111111,
+        transparent: true, opacity: .92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
+      const [U, V, N] = [u, v, n].map(w => new THREE.Vector3(...transform(w)));
+      frameMesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(U, V, N));
+      frameMesh.position.set(...transform(p.map((x, i) => x + n[i] * .492)));
+      frameMesh.raycast = () => {}; this.targetOutline.add(frameMesh);
+    }
+  }
   clearPreview() {
     if (!this.restore) return;
     this.puzzle.group.add(this.arrow);
@@ -97,9 +127,13 @@ export class LearnView {
   }
   update(dt, move, step, busy) {
     this.time += dt;
+    if (this.targetOutline) this.targetOutline.visible = !busy;
     for (const entry of this.stickers) {
       const colors = entry.colors;
-      const target = this.relevant(colors, step) ? 1 : FADE_KEEP;
+      const name = this.focus ? (this.focus.piece.kind === 'edge' ? edgeNames : cornerNames)[this.focus.piece.id] : null;
+      const selected = name && name.length === colors.length && [...name].every(f => colors.includes(({ D:0, U:1, F:2, B:3, L:4, R:5 })[f]));
+      const target = this.focus ? selected ? 1 : .035 : this.relevant(colors, step) ? 1 : FADE_KEEP;
+      if (entry.sticker.material.emissive) entry.sticker.material.emissive.copy(entry.full).multiplyScalar(selected ? .08 : 0);
       if (reducedMotion.matches) entry.amount = target;
       entry.amount += Math.sign(target - entry.amount) * Math.min(Math.abs(target - entry.amount), dt / .25);
       entry.sticker.material.color.copy(FADED).lerp(entry.full, entry.amount);
@@ -186,6 +220,8 @@ export class LearnView {
     mesh.raycast = () => {}; this.arrow.add(mesh);
   }
   dispose() {
+    this.setTeaching(null, null, 0);
+    this.puzzle.group.remove(this.targetOutline);
     this.clearPreview(); this.clearDecal(); this.dialogObserver.disconnect();
     document.removeEventListener('pointerdown', this.down, true);
     for (const type of ['pointerup', 'pointercancel']) document.removeEventListener(type, this.up, true);

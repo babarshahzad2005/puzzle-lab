@@ -18,3 +18,6 @@ import './daily.test.mjs';
 import './learn.test.mjs';
 import './robustness.test.mjs';
 import './method.test.mjs';
+
+import './learn-teaching.test.mjs';
+import './learn-tracking.test.mjs';

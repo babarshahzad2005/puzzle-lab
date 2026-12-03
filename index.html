@@ -37,6 +37,12 @@
     </div>
     <nav id="size-switcher" aria-label="Cube size"></nav>
     <section class="bottom-block" aria-label="Solve statistics and actions">
+      <div id="learn-teaching">
+        <p id="learn-stage"></p><p id="learn-spot"></p>
+        <p id="learn-setup"></p>
+        <div id="learn-algorithm" hidden><span id="learn-algorithm-name"></span> <span id="learn-chips"></span><p id="learn-repeat"></p></div>
+        <p id="learn-align" hidden><span id="learn-facing"></span> <button id="learn-face">Face it</button></p>
+      </div>
       <p id="learn-instruction" aria-live="polite" aria-atomic="true"><span id="learn-turn"></span> <span id="learn-notation"></span> <small id="learn-count"></small> <button id="learn-retry" hidden>Retry</button></p>
       <output id="timer" class="number" aria-label="Elapsed time" aria-live="off">00:00.0</output>
       <p class="session number"><output id="moves" class="number" aria-label="Move count">0</output> <span id="move-label">moves</span> &middot; <output id="status" role="status">Free play</output></p>
@@ -45,6 +51,7 @@
         <button id="scramble" class="primary" disabled>Scramble</button>
         <button id="undo" disabled>Undo</button>
         <button id="reset" disabled>Reset</button>
+        <button id="learn-lessons" aria-haspopup="dialog">Lessons</button>
         <button id="daily-practice" hidden>Practice</button>
         <button id="daily-next" hidden>New daily</button>
       </nav>
@@ -62,6 +69,7 @@
     <div class="help-row"><span>Double-click background</span><span>Reset view</span></div>
     <div class="help-row"><span>Scroll</span><span>Zoom</span></div>
     <div id="puzzle-help"></div>
+    <label id="learn-setting" class="help-row">Always show the turn <input id="learn-always" type="checkbox"></label>
     <div class="help-row"><span class="number">Ctrl Z</span><span>Undo</span></div>
     <div class="help-row"><span>Sound</span><button id="sound" aria-label="Enable sound" aria-pressed="false">Off</button></div>
   </dialog>
@@ -71,6 +79,7 @@
     <div id="history-rows"></div>
     <div id="history-footer" class="help-row"></div>
   </dialog>
+  <dialog id="learn-lessons-dialog" aria-labelledby="learn-lessons-title"><button data-close aria-label="Close">Close</button><h2 id="learn-lessons-title">Your moves</h2><ol id="learn-lesson-list"></ol></dialog>
   <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>
   <script type="module">
     if ('serviceWorker' in navigator) {

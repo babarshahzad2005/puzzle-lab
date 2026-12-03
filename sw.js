@@ -1,5 +1,5 @@
 // Bump on EVERY release. Waiting workers activate only after all app windows close.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const PREFIX = `puzzle-lab:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = [

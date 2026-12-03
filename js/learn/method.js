@@ -74,7 +74,7 @@ function result(s,step,id,a,front='F',setup=[],count=1,kind=null,piece=null) {
  const after=applyMoves(s,sequence), key=kind==='edge'?'edges':'corners', divisor=kind==='edge'?2:3;
  const focus=kind?{piece:{kind,id:piece},at:{kind,slot:Math.floor(s[key][piece]/divisor)},target:{kind,slot:Math.floor(after[key][piece]/divisor)}}:null;
  const label=kind?[...(kind==='edge'?edgeNames:cornerNames)[piece]].map(f=>words[f]).join('-'):null;
- return {step,goal:{title:lessons[step-1].title,detail:lessons[step-1].goal},stage:{id:step===1?(id==='match-drop'?'cross':'daisy'):`step-${step}`,title:step===1?(id==='match-drop'?'Make the white cross.':'Make the daisy.'):lessons[step-1].title},case:caseById[id],focus,front,algorithm:{...a,repeat:count>1?`Repeat ${count} times.`:a.note||null},sequence,algorithmStart:setup.length,hints:[label?`Find the ${label} ${kind}.`:caseById[id].spot,kind?`Hold ${words[front]} in front; ${kind==='corner'?'use the front-right slot':'match its side colour to the centre'}.`:`Hold ${words[front]} in front.`, `Use ${a.name.toLowerCase()}: ${a.moves.join(' ')}.`],repetitions:count};
+ return {step,goal:{title:lessons[step-1].title,detail:lessons[step-1].goal},stage:step===1?{id:id==='match-drop'?'cross':'daisy',title:id==='match-drop'?'Make the white cross.':'Make the daisy.'}:null,case:caseById[id],focus,front,algorithm:{...a,repeat:count>1?`Repeat ${count} times.`:a.note||null},sequence,algorithmStart:setup.length,hints:[label?`Find the ${label} ${kind}.`:caseById[id].spot,kind?`Hold ${words[front]} in front; ${kind==='corner'?'use the front-right slot':'match its side colour to the centre'}.`:`Hold ${words[front]} in front.`, `Use “${a.name}”: ${a.moves.join(' ')}.`],repetitions:count};
 }
 const petals=s=>range(0,4).filter(i=>s.edges[i]>=16 && s.edges[i]%2===0);
 const solved=(s,key,i,d)=>s[key][i]===i*d;
@@ -143,7 +143,28 @@ function lastPolicy(step) {
  }
  policies.set(step,table);return table;
 }
+// Case-specific "where" hints for the first two layers, in colour words.
+const sideColours=(kind,id)=>[...(kind==='edge'?edgeNames:cornerNames)[id]].filter(f=>f!=='D').map(f=>words[f]);
+function whereHint(g) {
+ const id=g.case?.id, sides=g.focus?sideColours(g.focus.piece.kind,g.focus.piece.id):[];
+ const first=g.algorithmStart>0?'First turn the top so the spot is free, then ':'';
+ switch(id) {
+  case 'bottom-edge': case 'middle-edge': case 'sideways-top-edge':
+   return `${first}bring it up next to the yellow centre, white facing up.`.replace(/^./,c=>c.toUpperCase());
+  case 'match-drop': return `Turn the top until its ${sides[0]} side is above the ${sides[0]} centre, then flip it down.`;
+  case 'top-corner': return `Turn the top until it is above its slot, between ${sides[0]} and ${sides[1]}.`;
+  case 'stuck-corner': return 'It is in the wrong bottom slot. Hold it at front-right to lift it out.';
+  case 'edge-right': case 'edge-left': return `Turn the top until it makes an upside-down T with the ${words[g.front]} centre.`;
+  case 'stuck-edge': return 'It is stuck in the middle. Hold it at front-right to pop it out.';
+  default: return g.hints[1];
+ }
+}
 export function guide(s) {
+ const g=guideRaw(s);
+ if(g.step<=3&&g.hints?.length)g.hints[1]=whereHint(g);
+ return g;
+}
+function guideRaw(s) {
  const step=currentStep(s);
  if(step===8)return {step,goal:{title:'Solved.',detail:'All colours match their centres.'},stage:null,case:null,focus:null,front:'F',algorithm:null,sequence:[],algorithmStart:0,hints:[]};
  if(step<=3)return firstLayers(s,step);
