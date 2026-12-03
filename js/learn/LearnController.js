@@ -1,5 +1,17 @@
 import * as progress from './progress.js';
 import { guide, lessons, practiceScript } from './method.js';
+
+// Release guard: if an update swapped this module in under a page from the
+// previous release, that page lacks the elements this code needs. Reload once
+// so page and modules come from the same release.
+let reloading = false;
+if (typeof document !== 'undefined' && !document.querySelector('#learn-mode-actions')) {
+  let last = 0; try { last = Number(sessionStorage.getItem('puzzle-lab:release-reload')) || 0; } catch {}
+  if (Date.now() - last > 60000) {
+    try { sessionStorage.setItem('puzzle-lab:release-reload', String(Date.now())); } catch {}
+    reloading = true; location.reload();
+  }
+}
 import { openDialog, closeDialog } from '../ui/dialogs.js';
 import { fromPuzzle, physicalMove, normals } from './cubeState.js';
 import { currentStep, nextMoves, steps } from './beginnerSolver.js';
@@ -52,6 +64,7 @@ export class LearnController {
     c.resetTo([Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch)], c.distance);
   }
   attach(puzzle, view) {
+    if (reloading) return; // the page is about to reload into the matching release
     this.active = true; this.puzzle = puzzle; this.view = view;
     this.originalContext = puzzle.ctx;
     // Learn has no timing/statistics lifecycle, including during manual turns.
@@ -316,6 +329,7 @@ export class LearnController {
     openDialog(document.querySelector('#learn-lessons-dialog'));
   }
   onKeyDown(event) {
+    if (!this.active) return false;
     if (event.target?.closest?.('button, input, textarea, select, [contenteditable]')) return false;
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return false;
     if (event.code === 'Space' && (!event.target || event.target === document.body || event.target.tagName === 'CANVAS')) { event.preventDefault(); this.primary(); return true; }

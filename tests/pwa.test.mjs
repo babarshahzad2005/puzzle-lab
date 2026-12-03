@@ -113,10 +113,19 @@ function workerFixture({ offline = false } = {}) {
   const cache = { match: async request => values.get(key(request))?.clone(),
     put: async (request, response) => { values.set(key(request), response); } };
   const scope = 'https://example.test/puzzle-lab/';
-  const self = { registration: { scope }, clients: { claim: async () => calls.push('claim') },
+  const self = { registration: { scope }, clients: { claim: async () => calls.push('claim'),
+    matchAll: async () => [{ id: 'open-page' }] },
     addEventListener: (name, handler) => { handlers[name] = handler; } };
-  const caches = { open: async () => cache, keys: async () => [
-    `puzzle-lab:${scope}:old`, `puzzle-lab:${scope}:${VERSION}`, 'other-app'],
+  // Each release cache is separate; `values` is the current release.
+  const named = new Map();
+  const cacheFor = name => {
+    if (name === `puzzle-lab:${scope}:${VERSION}`) return cache;
+    if (!named.has(name)) { const m = new Map(); named.set(name, { values: m, match: async r => m.get(key(r))?.clone(), put: async (r, res) => { m.set(key(r), res); },
+      keys: async () => [...m.keys()].map(url => ({ url })), delete: async r => m.delete(key(r)) }); }
+    return named.get(name);
+  };
+  const caches = { open: async name => cacheFor(name), keys: async () => [
+    `puzzle-lab:${scope}:older`, `puzzle-lab:${scope}:old`, `puzzle-lab:${scope}:${VERSION}`, 'other-app'],
     delete: async name => removed.push(name) };
   vm.runInNewContext(worker, { self, caches, URL, Request, fetch: async request => {
     calls.push(key(request));
@@ -128,13 +137,13 @@ function workerFixture({ offline = false } = {}) {
     const pending = [];
     const request = new Request(url, { method: options.method ?? 'GET' });
     if (options.mode) Object.defineProperty(request, 'mode', { value: options.mode });
-    handlers.fetch({ request,
+    handlers.fetch({ request, clientId: options.clientId ?? '', resultingClientId: options.resultingClientId ?? '',
       respondWith: value => { response = value; }, waitUntil: value => pending.push(value) });
     const result = response ? await response : undefined;
     await Promise.all(pending);
     return result;
   }
-  return { handlers, values, calls, removed, scope, fetchEvent };
+  return { handlers, values, calls, removed, scope, fetchEvent, cacheFor };
 }
 
 test('SW serves immutable current shell and subpath navigation without fetching or writing', async () => {
@@ -214,7 +223,8 @@ test('activation deletes only this app’s old caches; updates never force activ
   let done;
   f.handlers.activate({ waitUntil: promise => { done = promise; } });
   await done;
-  assert.deepEqual(f.removed, [`puzzle-lab:${f.scope}:old`]);
+  // The release being replaced is kept for pages still open on it; older ones go.
+  assert.deepEqual(f.removed, [`puzzle-lab:${f.scope}:older`]);
   // skipWaiting happens only on the page's explicit startup request, never during install.
   const install = worker.slice(worker.indexOf("addEventListener('install'"), worker.indexOf("addEventListener('message'"));
   assert.ok(!/skipWaiting/.test(install));
@@ -230,4 +240,15 @@ test('activation deletes only this app’s old caches; updates never force activ
   // With other tabs open the worker declines and tells the page to start now.
   assert.match(worker, /else event\.source\?\.postMessage\('update-deferred'\)/);
   assert.match(page, /event\.data === 'update-deferred'\) start\(\)/);
+});
+
+test('pages open during an update keep loading modules from their own release', async () => {
+  const f = workerFixture();
+  const url = f.scope + 'js/learn/LearnController.js';
+  f.values.set(url, new Response('new release'));
+  await f.cacheFor(`puzzle-lab:${f.scope}:old`).put(url, new Response('old release'));
+  let done; f.handlers.activate({ waitUntil: promise => { done = promise; } }); await done;
+  await f.fetchEvent(f.scope, { mode: 'navigate', resultingClientId: 'new-page' });
+  assert.equal(await (await f.fetchEvent(url, { clientId: 'open-page' })).text(), 'old release');
+  assert.equal(await (await f.fetchEvent(url, { clientId: 'new-page' })).text(), 'new release');
 });

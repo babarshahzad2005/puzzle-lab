@@ -1,5 +1,5 @@
 // Bump on EVERY release. Waiting workers activate only after all app windows close.
-const VERSION = 'v10';
+const VERSION = 'v11';
 const PREFIX = `puzzle-lab:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = [
@@ -123,9 +123,43 @@ self.addEventListener('message', event => {
   })());
 });
 
+// A page keeps loading modules from the release that served it, even after a
+// newer release takes over, so one page never mixes two releases. Each release
+// records the pages it served itself; any other page is from the previous release.
+const META = `${PREFIX}meta`;
+const SERVED_URL = new URL(`./__served-${VERSION}`, self.registration.scope).href;
+let served = null, loading = null;
+function servedPages() {
+  return loading ??= (async () => {
+    let saved = [];
+    try { const r = await (await caches.open(META)).match(SERVED_URL); if (r) saved = await r.json(); } catch {}
+    served ??= new Set();
+    for (const id of saved) served.add(id);
+    return served;
+  })();
+}
+function rememberPage(id) {
+  if (!id) return;
+  (served ??= new Set()).add(id); // synchronously, before the page asks for anything
+  return (async () => {
+    const pages = await servedPages();
+    try { await (await caches.open(META)).put(SERVED_URL, new Response(JSON.stringify([...pages].slice(-100)))); } catch {}
+  })();
+}
+async function previousRelease() {
+  const releases = (await caches.keys()).filter(key => key.startsWith(PREFIX) && key !== CACHE && key !== META);
+  return releases.at(-1) ?? null; // caches are listed in creation order
+}
+
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    await Promise.all((await caches.keys()).filter(key => key.startsWith(PREFIX) && key !== CACHE).map(key => caches.delete(key)));
+    // Keep the release being replaced for pages still open on it; drop older ones.
+    const previous = await previousRelease();
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE && key !== META && key !== previous)
+      .map(key => caches.delete(key)));
+    const meta = await caches.open(META);
+    for (const request of await meta.keys()) if (!request.url.endsWith(`__served-${VERSION}`)) await meta.delete(request);
     await self.clients.claim();
   })());
 });
@@ -148,7 +182,13 @@ self.addEventListener('fetch', event => {
   const key = navigation ? new URL('./index.html', scope).href : request.url;
   if (!navigation && !shellURLs.has(key)) return;
   // Release shell entries are immutable after installation, including navigation.
+  if (navigation) { const saving = rememberPage(event.resultingClientId); if (saving) event.waitUntil(saving); }
   event.respondWith((async () => {
+    if (!navigation && event.clientId && !(await servedPages()).has(event.clientId)) {
+      const previous = await previousRelease();
+      const old = previous && await (await caches.open(previous)).match(key);
+      if (old) return old;
+    }
     const cache = await caches.open(CACHE);
     return await cache.match(key) || fetch(new Request(navigation ? key : request, { cache: 'no-cache' }));
   })());
