@@ -132,9 +132,9 @@ export class LearnView {
       const colors = entry.colors;
       const name = this.focus ? (this.focus.piece.kind === 'edge' ? edgeNames : cornerNames)[this.focus.piece.id] : null;
       const selected = name && name.length === colors.length && [...name].every(f => colors.includes(({ D:0, U:1, F:2, B:3, L:4, R:5 })[f]));
-      const target = this.focus ? selected ? 1 : .035 : this.relevant(colors, step) ? 1 : FADE_KEEP;
+      const target = step === 8 ? 1 : this.focus ? selected ? 1 : .035 : this.relevant(colors, step) ? 1 : FADE_KEEP;
       if (entry.sticker.material.emissive) entry.sticker.material.emissive.copy(entry.full).multiplyScalar(selected ? .08 : 0);
-      if (reducedMotion.matches) entry.amount = target;
+      if (step === 8 || reducedMotion.matches) entry.amount = target;
       entry.amount += Math.sign(target - entry.amount) * Math.min(Math.abs(target - entry.amount), dt / .25);
       entry.sticker.material.color.copy(FADED).lerp(entry.full, entry.amount);
     }
