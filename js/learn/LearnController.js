@@ -74,7 +74,7 @@ export class LearnController {
   leave() {
     closeDialog(document.querySelector('#learn-lessons-dialog'));
     this.mode = null; this.done = false; this.attempt = null;
-    document.body.dataset.learnMode = '';
+    document.body.dataset.learnMode = ''; document.body.dataset.learnDone = '';
     this.active = false;
     if (this.puzzle) { this.puzzle.onTurn = null; this.puzzle.ctx = this.originalContext; }
     this.view?.dispose(); this.view = null; this.puzzle = null;
@@ -197,6 +197,7 @@ export class LearnController {
     if (step === 8 && previous) document.dispatchEvent(new CustomEvent('puzzle:solved'));
   }
   writeHeadline() {
+    if (!this.mode && !this.step) return; // mid-setup: no step yet
     const copy = document.querySelector('#default-headline');
     copy.querySelector('h1').textContent = this.mode === 'test' ? this.done ? 'You can solve the cube.' : 'Final test.' : this.mode === 'practice' ? `Practise step ${this.practiceStep}.` : this.step === 8 ? 'Solved.' : `Step ${this.step} of 7.`;
     const lines = this.mode === 'test' ? this.done ? [`Solved in ${this.testMoves} moves.`, ''] : ['Solve it on your own.', 'No hints.'] : this.mode === 'practice' ? lessons[this.practiceStep - 1].lines : this.step === 8 ? ['You solved the cube.', 'Now race it in Cube.'] : steps[this.step-1];
@@ -205,6 +206,7 @@ export class LearnController {
   present() {
     if (!this.active) return;
     document.body.dataset.learnMode = this.mode || '';
+    document.body.dataset.learnDone = String(Boolean(this.done));
     this.writeHeadline();
     this.modeUI();
     document.body.dataset.solved = 'false';
@@ -223,7 +225,7 @@ export class LearnController {
     if (this.mode === 'test') {
       this.view?.setTeaching?.(null, this.state.frame, 0);
       this.view?.update(dt, null, 8, true);
-      document.querySelector('#learn-turn').textContent = `${this.testMoves} moves · ${this.hud.format(this.done ? this.seconds * 1000 : Date.now() - this.started)}`;
+      document.querySelector('#learn-turn').textContent = `${this.testMoves} ${this.testMoves === 1 ? 'move' : 'moves'} · ${this.hud.format(this.done ? this.seconds * 1000 : Date.now() - this.started)}`;
       document.querySelector('#learn-notation').textContent = '';
       document.querySelector('#learn-count').textContent = '';
       return;

@@ -202,6 +202,8 @@ body[data-learn="true"] #learn-lessons { order: 1; }
 @media (max-width: 600px) { body[data-learn="true"] .actions { gap: 12px 20px; flex-wrap: wrap; padding-right: 56px; } #learn-chips { flex-wrap: wrap; } }
 body:not([data-learn="true"]) #learn-result, body:not([data-learn="true"]) #learn-mode-actions { display: none; }
 body[data-learn-mode="test"] #learn-teaching { display: none; }
+/* A finished practice step shows only its result and next actions. */
+body[data-learn-mode="practice"][data-learn-done="true"] #learn-teaching, body[data-learn-mode="practice"][data-learn-done="true"] #learn-instruction { display: none; }
 #learn-result { color: var(--ink-2); font-size: 14px; }
 #learn-mode-actions, #learn-progress-actions { display: flex; gap: 20px; flex-wrap: wrap; }
 #learn-lesson-list li { position: relative; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
