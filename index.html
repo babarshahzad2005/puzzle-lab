@@ -82,30 +82,35 @@
   <dialog id="learn-lessons-dialog" aria-labelledby="learn-lessons-title"><button data-close aria-label="Close">Close</button><h2 id="learn-lessons-title">Your moves</h2><ol id="learn-lesson-list"></ol></dialog>
   <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>
   <script type="module">
-    if ('serviceWorker' in navigator) {
-      // An update that finished downloading on an earlier visit is applied at startup,
-      // before the player touches anything. Updates found mid-session wait for the next launch.
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      let touched = false;
-      for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, once: true });
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (hadController && !touched && !sessionStorage.getItem('puzzle-lab:updated')) {
-          sessionStorage.setItem('puzzle-lab:updated', '1');
-          location.reload();
-        }
-      });
-      navigator.serviceWorker.register('./sw.js')
-        .then(registration => { if (registration.waiting && !touched) registration.waiting.postMessage('activate-update'); })
-        .catch(error => console.warn('Offline setup failed:', error));
-    }
-    document.documentElement.classList.toggle('standalone',
-      matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
-    import('./js/main.js').catch(error => {
+    // Start the app only once any waiting update is settled, so a page never mixes
+    // releases (Learn's modules load lazily and must match the page that asks).
+    const boot = () => import('./js/main.js').catch(error => {
       console.error(error);
       const loading = document.querySelector('#loading');
       loading.hidden = false;
       loading.textContent = 'Unable to load 3D. Check your connection and WebGL support, then reload.';
     });
+    if ('serviceWorker' in navigator) {
+      let booted = false, touched = false;
+      for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { capture: true, once: true });
+      const start = () => { if (!booted) { booted = true; boot(); } };
+      // An update downloaded on an earlier visit is applied here, before the app
+      // starts. Guard against reload loops with a short window, not once per tab.
+      const recent = Date.now() - Number(sessionStorage.getItem('puzzle-lab:updated') || 0) < 30000;
+      navigator.serviceWorker.addEventListener('message', event => { if (event.data === 'update-deferred') start(); });
+      navigator.serviceWorker.register('./sw.js').then(registration => {
+        if (!registration.waiting || !navigator.serviceWorker.controller || recent) return start();
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (booted && touched) return; // mid-play: keep this release until the next launch
+          sessionStorage.setItem('puzzle-lab:updated', String(Date.now()));
+          location.reload();
+        });
+        registration.waiting.postMessage('activate-update');
+        setTimeout(start, 3000); // other tabs keep the old release; don't wait forever
+      }).catch(error => { console.warn('Offline setup failed:', error); start(); });
+    } else boot();
+    document.documentElement.classList.toggle('standalone',
+      matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
   </script>
 </body>
 </html>

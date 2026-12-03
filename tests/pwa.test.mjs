@@ -220,7 +220,14 @@ test('activation deletes only this app’s old caches; updates never force activ
   assert.ok(!/skipWaiting/.test(install));
   assert.ok(!/location\.reload\s*\(/.test(await read('js/main.js')));
   const page = await read('index.html');
-  // The page reloads only once, only if it was already controlled, and never after player input.
-  assert.match(page, /hadController && !touched && !sessionStorage\.getItem\('puzzle-lab:updated'\)/);
-  assert.match(page, /registration\.waiting && !touched/);
+  // The app boots only after a waiting update is settled (no mixed releases),
+  // reload loops are prevented by a time window, and play is never interrupted.
+  assert.equal(page.split("import('./js/main.js')").length, 2);
+  assert.match(page, /const boot = \(\) => import\('\.\/js\/main\.js'\)/);
+  assert.match(page, /if \(!registration\.waiting \|\| !navigator\.serviceWorker\.controller \|\| recent\) return start\(\)/);
+  assert.match(page, /if \(booted && touched\) return;/);
+  assert.match(page, /Date\.now\(\) - Number\(sessionStorage\.getItem\('puzzle-lab:updated'\)/);
+  // With other tabs open the worker declines and tells the page to start now.
+  assert.match(worker, /else event\.source\?\.postMessage\('update-deferred'\)/);
+  assert.match(page, /event\.data === 'update-deferred'\) start\(\)/);
 });

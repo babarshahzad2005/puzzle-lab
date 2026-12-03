@@ -1,5 +1,5 @@
 // Bump on EVERY release. Waiting workers activate only after all app windows close.
-const VERSION = 'v8';
+const VERSION = 'v9';
 const PREFIX = `puzzle-lab:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = [
@@ -118,6 +118,7 @@ self.addEventListener('message', event => {
   if (event.data === 'activate-update') event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (windows.length <= 1) await self.skipWaiting();
+    else event.source?.postMessage('update-deferred'); // other tabs open: keep the old release for now
   })());
 });
 
