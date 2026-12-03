@@ -194,3 +194,9 @@ Mirror uses `CubePuzzle(ctx, 3, { finish: 'mirror' })`, including the existing 2
 Logical home-layer coordinates rotate independently of physical piece centres. Completed turns restore exact signed-permutation orientations and rotated home centroids; solved detection requires every logical position and every piece orientation, including centres, to match a common whole-cube frame. The coloured cubes retain their original coordinate snapping and sticker-based solved checks.
 
 The camera uses the measured radius of the actual rounded geometry, including on mobile. This radius stays constant through scrambling and live turns because every vertex rotates about the geometric origin. The contact shadow uses that radius for scale and follows the current shape's lowest bounding-box corner through turns and drags. `mirror.test.mjs` checks dimensions, distinct shapes, 1,500 mixed turns against an independent 3×3 permutation model, inverse scrambles, all 24 solved frames, centre orientation, layer selection and camera clearance. Chrome appearance and player QA remain pending in QA.md section 10; no new runtime modules or service-worker version change are needed for this implementation.
+
+
+### Learn round 2: Practice and Final test
+Your moves includes lesson progress, Practise, an always-available final test and inline progress reset. Three clean completions learn a step. Practice offers Again, Next step and Back to Learn. Final test hides guidance and records moves and time; confirmed Give up resumes guidance on the same cube.
+
+Chrome QA: verify practice positions for all seven steps, result announcements, reset confirmations, final test pass/best moves, give-up cube preservation, keyboard focus, mobile wrapping and switching puzzles mid-mode. CDN rendering remains unverified in this sandbox.

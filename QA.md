@@ -120,3 +120,9 @@ Browser checks remain pending for the lead: the sandbox cannot load the CDN or v
 - [ ] Toggle reduced motion while each puzzle is open: turns and Learn fades snap. Verify Learn guidance still tracks moved pieces; check Pyramid turns. Piece colours and temporary vectors are reused.
 
 Node regression tests cover worker failures/activation, storage salvage, contrast, shortcut routing, retry, restoration and camera-fit invalidation. CDN/WebGL rendering, actual tab lifecycle, touch hit testing and visual crispness require the lead's Chrome QA.
+
+
+### Learn round 2: Practice and Final test
+Your moves includes lesson progress, Practise, an always-available final test and inline progress reset. Three clean completions learn a step. Practice offers Again, Next step and Back to Learn. Final test hides guidance and records moves and time; confirmed Give up resumes guidance on the same cube.
+
+Chrome QA: verify practice positions for all seven steps, result announcements, reset confirmations, final test pass/best moves, give-up cube preservation, keyboard focus, mobile wrapping and switching puzzles mid-mode. CDN rendering remains unverified in this sandbox.

@@ -43,6 +43,7 @@
         <div id="learn-algorithm" hidden><span id="learn-algorithm-name"></span> <span id="learn-chips"></span><p id="learn-repeat"></p></div>
         <p id="learn-align" hidden><span id="learn-facing"></span> <button id="learn-face">Face it</button></p>
       </div>
+      <p id="learn-result" aria-live="polite"></p><div id="learn-mode-actions"></div>
       <p id="learn-instruction" aria-live="polite" aria-atomic="true"><span id="learn-turn"></span> <span id="learn-notation"></span> <small id="learn-count"></small> <button id="learn-retry" hidden>Retry</button></p>
       <output id="timer" class="number" aria-label="Elapsed time" aria-live="off">00:00.0</output>
       <p class="session number"><output id="moves" class="number" aria-label="Move count">0</output> <span id="move-label">moves</span> &middot; <output id="status" role="status">Free play</output></p>
@@ -79,7 +80,7 @@
     <div id="history-rows"></div>
     <div id="history-footer" class="help-row"></div>
   </dialog>
-  <dialog id="learn-lessons-dialog" aria-labelledby="learn-lessons-title"><button data-close aria-label="Close">Close</button><h2 id="learn-lessons-title">Your moves</h2><ol id="learn-lesson-list"></ol></dialog>
+  <dialog id="learn-lessons-dialog" aria-labelledby="learn-lessons-title"><button data-close aria-label="Close">Close</button><h2 id="learn-lessons-title">Your moves</h2><ol id="learn-lesson-list"></ol><h3>Final test</h3><p>Solve a scramble with no hints.</p><div id="learn-progress-actions"></div></dialog>
   <noscript>Please enable JavaScript to play Puzzle Lab.</noscript>
   <script type="module">
     // Start the app only once any waiting update is settled, so a page never mixes

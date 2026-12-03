@@ -200,3 +200,10 @@ body[data-learn="true"] #learn-lessons { order: 1; }
 #learn-lesson-list li { border-top: 1px solid var(--line); padding: 8px 0; }
 #learn-lesson-list p { margin: 4px 0; }
 @media (max-width: 600px) { body[data-learn="true"] .actions { gap: 12px 20px; flex-wrap: wrap; padding-right: 56px; } #learn-chips { flex-wrap: wrap; } }
+body:not([data-learn="true"]) #learn-result, body:not([data-learn="true"]) #learn-mode-actions { display: none; }
+body[data-learn-mode="test"] #learn-teaching { display: none; }
+#learn-result { color: var(--ink-2); font-size: 14px; }
+#learn-mode-actions, #learn-progress-actions { display: flex; gap: 20px; flex-wrap: wrap; }
+#learn-lesson-list li { position: relative; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.learn-status { float: right; color: var(--ink-2); }
+.learn-status.learned { color: var(--ink); }
