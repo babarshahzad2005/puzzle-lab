@@ -197,6 +197,18 @@ export function practiceState(step,random=Math.random) {
  }
  throw new Error('Could not generate requested practice step');
 }
+// The moves (state frame, from a solved white-on-D cube) that reach a practice
+// position for `step`: a scramble, then the guide's own plans for earlier steps.
+// The controller replays them instantly on the real cube.
+export function practiceScript(step,random=Math.random) {
+ if(!Number.isInteger(step)||step<1||step>7)throw new RangeError('Step must be 1-7');
+ for(let attempt=0;attempt<100;attempt++){
+  const moves=Array.from({length:25},()=> 'UDLRFB'[Math.floor(random()*6)]+['',"'",'2'][Math.floor(random()*3)]);
+  let s=applyMoves(createState(),moves);
+  for(let n=0;n<100;n++){const g=guide(s);if(g.step===step)return {moves,state:s};if(g.step>step)break;moves.push(...g.sequence);s=applyMoves(s,g.sequence);}
+ }
+ throw new Error('Could not generate requested practice step');
+}
 export function demoState(step,caseId) {
  let seed=1729;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  for(let n=0;n<2000;n++){let s=practiceState(step,random);for(let k=0;k<30;k++){const g=guide(s);if(g.step!==step)break;if(!caseId||g.case.id===caseId)return s;s=applyMoves(s,g.sequence);}}
