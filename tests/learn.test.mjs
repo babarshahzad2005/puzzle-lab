@@ -110,6 +110,7 @@ test('Learn is lazy-loaded and small', async () => {
 // Load the real cue helpers without needing the browser's Three.js import map.
 const cueSource = (await readFile(new URL('js/learn/LearnView.js', root), 'utf8'))
   .replace(/import \* as THREE[^;]+;/, 'const THREE = { Color: class {} };')
+  .replace("'../ui/motion.js'", JSON.stringify(new URL('js/ui/motion.js', root).href))
   .replace("'./cubeState.js'", JSON.stringify(new URL('js/learn/cubeState.js', root).href));
 const { cueFace, turnTangent, nudgeAngle, previewLayer } = await import(`data:text/javascript;base64,${Buffer.from(cueSource).toString('base64')}`);
 const { normals, physicalMove } = await import('../js/learn/cubeState.js');

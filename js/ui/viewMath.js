@@ -34,11 +34,17 @@ export function fitVerticesCamera({ vertices, direction, focal, width, height, d
   const up = cameraUp ?? [n[1] * right[2], n[2] * right[0] - n[0] * right[2], -n[1] * right[0]];
   const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
   const points = vertices.map(v => [dot(v, right), dot(v, up), dot(v, n)]);
+  const result = { width: 0, height: 0, x: 0, y: 0 };
   const bounds = d => {
-    const x = points.map(p => focal * p[0] / (d - p[2]));
-    const y = points.map(p => focal * p[1] / (d - p[2]));
-    return { width: Math.max(...x) - Math.min(...x), height: Math.max(...y) - Math.min(...y),
-      x: (Math.max(...x) + Math.min(...x)) / 2, y: (Math.max(...y) + Math.min(...y)) / 2 };
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of points) {
+      const x = focal * p[0] / (d - p[2]), y = focal * p[1] / (d - p[2]);
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    result.width = maxX - minX; result.height = maxY - minY;
+    result.x = (maxX + minX) / 2; result.y = (maxY + minY) / 2;
+    return result;
   };
   if (distance === undefined) {
     let lo = Math.max(...points.map(p => p[2])) + .1, hi = 1000;

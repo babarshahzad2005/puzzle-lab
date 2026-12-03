@@ -36,7 +36,8 @@ const daily = new DailyController(hud);
 let learn = { active: false, leave() {}, present() {}, update() {}, onKeyDown: () => false };
 let learnModules = null;
 const loadLearn = () => learnModules ??= Promise.all([import('./learn/LearnController.js'), import('./learn/LearnView.js')])
-  .then(([{ LearnController }, { LearnView }]) => ({ controller: new LearnController(hud), LearnView }));
+  .then(([{ LearnController }, { LearnView }]) => ({ controller: new LearnController(hud), LearnView }))
+  .catch(error => { learnModules = null; throw error; });
 hud.onSolve = solve => learn.active ? false : daily.active ? daily.record(solve) : stats.record(solve);
 hud.onPresent = () => { daily.present(); learn.present(); };
 let currentPuzzle;
@@ -55,6 +56,10 @@ let mobileFit = null;
 let backgroundTap = null;
 let previousTap = null;
 let silhouetteFit = null;
+let silhouetteKey = null;
+const fitDirection = new THREE.Vector3();
+const fitDirectionArray = [0, 0, 0];
+const learnPending = () => currentDescriptor?.id === 'learn' && !learn.active;
 
 function interact(event) {
   lastInteraction = performance.now();
@@ -86,7 +91,7 @@ function cast(event) {
 
 // Capture-phase listeners run before OrbitView sees the gesture.
 canvas.addEventListener('pointerdown', event => {
-  if (daily.locked) return;
+  if (daily.locked || learnPending()) return;
   if (capturedPointers.size) { event.stopImmediatePropagation(); return; }
   cast(event);
   currentPuzzle?.group.updateMatrixWorld(true);
@@ -174,7 +179,7 @@ function resetView() {
 
 const room = new RoomEnvironment();
 const pmrem = new THREE.PMREMGenerator(renderer);
-const environment = pmrem.fromScene(room, .04);
+let environment = pmrem.fromScene(room, .04);
 scene.environment = environment.texture;
 scene.environmentIntensity = .8;
 room.dispose();
@@ -269,15 +274,9 @@ function switchPuzzle(descriptor) {
   const shadowScale = currentPuzzle.shadowScale ?? descriptor.size / 3;
   shadow.scale.set(shadowScale, (currentPuzzle.shadowAspect ?? .85) * shadowScale, 1);
   if (descriptor.id === 'daily') daily.attach(currentPuzzle);
-  if (descriptor.id === 'learn') {
-    const puzzle = currentPuzzle;
-    loadLearn().then(({ controller, LearnView }) => {
-      if (currentPuzzle !== puzzle) return; // the player moved on while it loaded
-      learn = controller;
-      learn.attach(puzzle, new LearnView(puzzle));
-      resize();
-    }).catch(error => console.error('Learn failed to load', error));
-  }
+  document.body.dataset.learn = String(descriptor.id === 'learn');
+  document.querySelector('#learn-retry').hidden = true;
+  if (descriptor.id === 'learn') attachLearn();
   resize();
   if (outgoing) {
     outgoing.removeAttribute('id');
@@ -290,6 +289,27 @@ function switchPuzzle(descriptor) {
     copy.animate([{ opacity: 0 }, { opacity: 1 }], options);
   }
 }
+function attachLearn() {
+  const puzzle = currentPuzzle;
+  document.querySelector('#learn-retry').hidden = true;
+  document.querySelector('#learn-turn').textContent = 'Loading Learn...';
+  document.querySelector('#learn-notation').textContent = '';
+  document.querySelector('#learn-count').textContent = '';
+  hud.buttons.scramble.textContent = 'Show me';
+  for (const button of Object.values(hud.buttons)) button.disabled = true;
+  loadLearn().then(({ controller, LearnView }) => {
+    if (currentPuzzle !== puzzle) return;
+    learn = controller;
+    learn.attach(puzzle, new LearnView(puzzle));
+    resize();
+  }).catch(error => {
+    if (currentPuzzle !== puzzle) return;
+    document.querySelector('#learn-turn').textContent = "Couldn't load Learn.";
+    document.querySelector('#learn-retry').hidden = false;
+    console.error('Learn failed to load', error);
+  });
+}
+document.querySelector('#learn-retry').addEventListener('click', attachLearn);
 const dailyButton = document.createElement('button');
 dailyButton.textContent = 'Daily';
 dailyButton.dataset.family = 'daily';
@@ -310,7 +330,7 @@ learnButton.addEventListener('click', () => switchPuzzle(learnDescriptor()));
 nav.append(learnButton);
 function restoreSize() { switchPuzzle(puzzleForHash(location.hash)); }
 window.addEventListener('hashchange', restoreSize);
-hud.bind(() => learn.active ? {
+hud.bind(() => learnPending() ? null : learn.active ? {
   scramble: () => learn.primary(), reset: () => learn.newScramble(), undo: () => learn.undo(),
 } : daily.active ? {
   scramble: () => daily.action(), undo: () => { if (!daily.locked) currentPuzzle.undo(); }, reset() {},
@@ -342,8 +362,8 @@ introStart = reducedMotion.matches ? null : performance.now();
 document.body.classList.add('loaded');
 window.addEventListener('keydown', event => {
   if (event.defaultPrevented || hasDialog()) return;
-  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-  if (daily.locked) return;
+  if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, [contenteditable], [role="button"]')) return;
+  if (daily.locked || learnPending()) return;
   if (learn.active && learn.onKeyDown(event)) return;
   currentPuzzle?.onKeyDown(event);
 });
@@ -366,6 +386,7 @@ function fitHeadline() {
 }
 
 function resize() {
+  silhouetteKey = null;
   const { width, height } = viewport.getBoundingClientRect();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, (navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4) ? 1.5 : 2));
   renderer.setSize(width, height, false);
@@ -455,24 +476,28 @@ function renderFrame() {
   controls.turntable = !learn.active && !reducedMotion.matches && !controls.animation && now - lastInteraction >= 6000 && !activePointers.size && !hasDialog() && !currentPuzzle?.active && !currentPuzzle?.queue?.length;
   const animatingView = Boolean(controls.animation);
   controls.update(dt);
-  if (silhouetteFit) {
-    const direction = camera.position.clone().sub(controls.target).normalize();
+  const poseKey = silhouetteFit ? [camera.position.x, camera.position.y, camera.position.z,
+    controls.target.x, controls.target.y, controls.target.z, controls.yaw, controls.pitch, animatingView].join('/') : null;
+  if (silhouetteFit && poseKey !== silhouetteKey) {
+    const direction = fitDirection.copy(camera.position).sub(controls.target).normalize();
     if (silhouetteFit.mobile && !animatingView) {
       // Preserve the player's pinch/wheel zoom while the silhouette changes.
       const zoomRatio = camera.position.distanceTo(controls.target) / controls.minDistance;
-      const fitted = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(), ...controls.basis });
+      const fitted = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(fitDirectionArray), ...controls.basis });
       controls.minDistance = fitted.distance;
       controls.maxDistance = fitted.distance * 1.35;
       camera.position.copy(direction).multiplyScalar(fitted.distance * Math.max(1, Math.min(1.35, zoomRatio))).add(controls.target);
     }
     if (silhouetteFit.mobile && animatingView && !controls.animation) {
-      controls.minDistance = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(), ...controls.basis }).distance;
+      controls.minDistance = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(fitDirectionArray), ...controls.basis }).distance;
       controls.maxDistance = controls.minDistance * 1.35;
     }
-    const fit = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(), ...controls.basis,
+    const fit = fitVerticesCamera({ ...silhouetteFit, direction: direction.toArray(fitDirectionArray), ...controls.basis,
       distance: camera.position.distanceTo(controls.target) });
     const { viewportWidth: w, viewportHeight: h, centerX: x, centerY: y } = silhouetteFit;
     camera.setViewOffset(w, h, w / 2 - x + fit.x, h / 2 - y - fit.y, w, h);
+    silhouetteKey = [camera.position.x, camera.position.y, camera.position.z,
+      controls.target.x, controls.target.y, controls.target.z, controls.yaw, controls.pitch, Boolean(controls.animation)].join('/');
   }
   // Observe the queue without changing game behavior; one quiet click per layer.
   const beginningTurn = !currentPuzzle?.active && !currentPuzzle?.drag && currentPuzzle?.queue?.length && currentPuzzle.queue[0].layer !== null;
@@ -509,5 +534,17 @@ canvas.addEventListener('webglcontextlost', event => {
   renderer.setAnimationLoop(null);
   const loading = document.querySelector('#loading');
   loading.hidden = false;
-  loading.textContent = 'The 3D context was interrupted. Reload to continue.';
+  loading.textContent = 'The 3D context was interrupted. Waiting for recovery...';
+});
+
+canvas.addEventListener('webglcontextrestored', () => {
+  const room = new RoomEnvironment();
+  const generator = new THREE.PMREMGenerator(renderer);
+  environment.dispose();
+  environment = generator.fromScene(room, .04);
+  scene.environment = environment.texture;
+  room.dispose(); generator.dispose();
+  contextLost = false;
+  document.querySelector('#loading').hidden = true;
+  syncVisibility();
 });

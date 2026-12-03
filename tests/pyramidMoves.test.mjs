@@ -10,11 +10,12 @@ class Object3D {
   constructor() { this.rotation = { set() {} }; }
   add() {} updateMatrixWorld() {} attach() {}
 }
-const THREE = { Group: Object3D, Object3D };
+const THREE = { Group: Object3D, Object3D, Vector3: class { set(x, y, z) { Object.assign(this, { x, y, z }); return this; } } };
 `);
 source = source.replace(/import \{ ConvexGeometry \}[^;]+;/, '');
 source = source.replace("'../Puzzle.js'", JSON.stringify(new URL('../js/puzzles/Puzzle.js', import.meta.url).href));
 source = source.replace("'./pyramidMath.js'", JSON.stringify(new URL('../js/puzzles/pyramid/pyramidMath.js', import.meta.url).href));
+source = source.replace("'../../ui/motion.js'", JSON.stringify(new URL('../js/ui/motion.js', import.meta.url).href));
 const { PyramidPuzzle } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 function fixture() {
   const counts = { moves: 0, clicks: 0, undos: 0, ready: 0, solved: 0, reset: 0 };

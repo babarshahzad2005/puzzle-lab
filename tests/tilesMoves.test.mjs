@@ -22,6 +22,7 @@ source = source.replace(/import \* as THREE[^;]+;/, 'const THREE = globalThis.__
 source = source.replace(/import \{ RoundedBoxGeometry \}[^;]+;/, '');
 source = source.replace("'../Puzzle.js'", JSON.stringify(new URL('../js/puzzles/Puzzle.js', import.meta.url).href));
 source = source.replace("'./tilesMath.js'", JSON.stringify(new URL('../js/puzzles/tiles/tilesMath.js', import.meta.url).href));
+source = source.replace("'../../ui/motion.js'", JSON.stringify(new URL('../js/ui/motion.js', import.meta.url).href));
 const { TilesPuzzle } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 delete globalThis.__tilesPrimitives;
 function fixture(size = 4) {

@@ -37,7 +37,7 @@
     </div>
     <nav id="size-switcher" aria-label="Cube size"></nav>
     <section class="bottom-block" aria-label="Solve statistics and actions">
-      <p id="learn-instruction" aria-live="polite" aria-atomic="true"><span id="learn-turn"></span> <span id="learn-notation"></span> <small id="learn-count"></small></p>
+      <p id="learn-instruction" aria-live="polite" aria-atomic="true"><span id="learn-turn"></span> <span id="learn-notation"></span> <small id="learn-count"></small> <button id="learn-retry" hidden>Retry</button></p>
       <output id="timer" class="number" aria-label="Elapsed time" aria-live="off">00:00.0</output>
       <p class="session number"><output id="moves" class="number" aria-label="Move count">0</output> <span id="move-label">moves</span> &middot; <output id="status" role="status">Free play</output></p>
       <button id="open-history" class="number" aria-label="Solve history" aria-haspopup="dialog" hidden></button>
@@ -55,6 +55,7 @@
     <button id="open-help" aria-label="Controls and help" aria-haspopup="dialog">?</button>
   </main>
   <dialog id="help-dialog" aria-labelledby="help-title">
+    <button data-close aria-label="Close">Close</button>
     <h2 id="help-title">Controls</h2>
     <div class="help-row" id="face-help"><span>Drag a face</span><span>Turn a layer</span></div>
     <div class="help-row"><span>Drag background</span><span>Turn the view</span></div>
@@ -65,6 +66,7 @@
     <div class="help-row"><span>Sound</span><button id="sound" aria-label="Enable sound" aria-pressed="false">Off</button></div>
   </dialog>
   <dialog id="history-dialog" aria-labelledby="history-title">
+    <button data-close aria-label="Close">Close</button>
     <h2 id="history-title">History</h2>
     <div id="history-rows"></div>
     <div id="history-footer" class="help-row"></div>

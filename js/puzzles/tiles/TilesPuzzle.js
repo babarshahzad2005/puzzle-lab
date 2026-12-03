@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reducedMotion } from '../../ui/motion.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Puzzle } from '../Puzzle.js';
 import { createState, indexToCell, slide, isSolved, scramble, arrowTileIndex, commitDrag } from './tilesMath.js';
@@ -24,7 +25,6 @@ export class TilesPuzzle extends Puzzle {
     this.shadowAspect = 1;
     this.fitVertices = [-half, half].flatMap(x => [-.22, .24].flatMap(y => [-half, half].map(z => [x, y, z])));
     this.boundingRadius = Math.hypot(half, half, .24);
-    this.reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   }
   own(resource) { this.resources.push(resource); return resource; }
   position(index) {
@@ -71,7 +71,7 @@ export class TilesPuzzle extends Puzzle {
       if (this.disposed) return;
       for (const [tile, mesh] of this.tiles) {
         const canvas = document.createElement('canvas');
-        const resolution = Math.max(256, Math.ceil(256 * 2 * (globalThis.devicePixelRatio || 1)));
+        const resolution = Math.ceil(256 * Math.min(2, Math.max(1, globalThis.devicePixelRatio || 1)));
         canvas.width = canvas.height = resolution;
         const context = canvas.getContext('2d');
         context.fillStyle = '#111';
@@ -80,7 +80,7 @@ export class TilesPuzzle extends Puzzle {
         context.fillText(String(tile), resolution / 2, resolution * .52);
         const texture = this.own(new THREE.CanvasTexture(canvas));
         texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = this.ctx.renderer.capabilities.getMaxAnisotropy();
+        texture.anisotropy = Math.min(4, this.ctx.renderer.capabilities.getMaxAnisotropy());
         const material = this.own(new THREE.MeshStandardMaterial({ map: texture, transparent: true, roughness: .32, depthWrite: false }));
         const print = new THREE.Mesh(this.printGeometry, material);
         print.rotation.x = -Math.PI / 2;
@@ -133,7 +133,7 @@ export class TilesPuzzle extends Puzzle {
     const move = this.active;
     if (!move) return;
     move.elapsed += dt;
-    const t = Math.min(1, move.elapsed / (this.reducedMotion ? .001 : move.duration));
+    const t = Math.min(1, move.elapsed / (reducedMotion.matches ? .001 : move.duration));
     for (const path of move.paths) path.mesh.position.lerpVectors(path.from, path.to, t * t * (3 - 2 * t));
     if (t < 1) return;
     this.state = move.state;

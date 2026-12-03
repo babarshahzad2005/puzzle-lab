@@ -87,3 +87,16 @@ Browser/player checks below are pending; automated tests do not verify WebGL ren
 - [ ] Flat ink decal with pale halo sits just above stickers, is depth-occluded, and points with the instructed turn for every face/prime/double, including from below. Side bands use straight arrows; face views use short arcs; doubles have two open chevrons. Orbit across face boundaries: 10-degree hysteresis and 180ms fades, no flicker. Faded pieces remain neutral grey.
 - [ ] Nudge begins 600ms after guidance: 12 degrees out in 450ms, hold 120ms, return in 450ms, rest 1.4s. Decal rides with layer. Pointerdown anywhere snaps to rest before picking; face drag, turn animation, orbit/inertia, open dialog, hidden tab and leaving Learn stop preview. Resume after 1.2s quiet; reduced motion has no nudge. After 1000 cycles state/transforms are unchanged, with no moves, sound or haptics. Check Show me, keyboard turns, Undo and New scramble during preview.
 - [ ] Mobile 390px: five nav items on one line; headline, instruction and buttons don't overlap the cube or the help button.
+
+## 11. Robustness
+
+- [ ] Release upgrade: two open tabs block `activate-update`; one window allows it. Old shell bytes stay immutable until the lead bumps VERSION. Required shell/Three failures remove the candidate cache; blocked fonts still permit installation; runtime quota errors still return downloaded responses.
+- [ ] On a 2× screen, Tiles labels remain crisp (512px cap, 266px glyph size on a .78-unit decal; anisotropy =4). Check mobile Tiles/Pyramid fit after orbit, zoom, resize and puzzle switches; unchanged frames reuse the fit.
+- [ ] Space/Enter activate focused controls in every puzzle, including Learn. Both dialogs have a visible Close control and return focus. Practice, New daily, Sound and history confirmations have 44px coarse-pointer targets.
+- [ ] Check display grey (#8A867F, =3:1) and small meaningful text (--ink-2, =4.5:1) against the background. Preserve the studio hierarchy.
+- [ ] Lose/restore WebGL in Chrome: message disappears, lighting returns and the existing attempt resumes. No reload required.
+- [ ] Corrupt one history/Daily row: valid siblings survive; Daily best streak is recomputed.
+- [ ] Block Learn loading: Show me stays disabled, instruction offers “Couldn't load Learn. Retry”; unblock and Retry, then switch away during a delayed load and verify no stale attachment.
+- [ ] Toggle reduced motion while each puzzle is open: turns and Learn fades snap. Verify Learn guidance still tracks moved pieces; check Pyramid turns. Piece colours and temporary vectors are reused.
+
+Node regression tests cover worker failures/activation, storage salvage, contrast, shortcut routing, retry, restoration and camera-fit invalidation. CDN/WebGL rendering, actual tab lifecycle, touch hit testing and visual crispness require the lead's Chrome QA.
