@@ -110,7 +110,7 @@ Browser checks remain pending for the lead: the sandbox cannot load the CDN or v
 - [ ] Check display grey (#8A867F, =3:1) and small meaningful text (--ink-2, =4.5:1) against the background. Preserve the studio hierarchy.
 - [ ] Lose/restore WebGL in Chrome: message disappears, lighting returns and the existing attempt resumes. No reload required.
 - [ ] Corrupt one history/Daily row: valid siblings survive; Daily best streak is recomputed.
-- [ ] Block Learn loading: Show me stays disabled, instruction offers ìCouldn't load Learn. Retryî; unblock and Retry, then switch away during a delayed load and verify no stale attachment.
+- [ ] Block Learn loading: Show me stays disabled, instruction offers ‚ÄúCouldn't load Learn. Retry‚Äù; unblock and Retry, then switch away during a delayed load and verify no stale attachment.
 - [ ] Toggle reduced motion while each puzzle is open: turns and Learn fades snap. Verify Learn guidance still tracks moved pieces; check Pyramid turns. Piece colours and temporary vectors are reused.
 
 Node regression tests cover worker failures/activation, storage salvage, contrast, shortcut routing, retry, restoration and camera-fit invalidation. CDN/WebGL rendering, actual tab lifecycle, touch hit testing and visual crispness require the lead's Chrome QA.
