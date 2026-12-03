@@ -105,7 +105,7 @@ Browser checks remain pending for the lead: the sandbox cannot load the CDN or v
 ## 11. Robustness
 
 - [ ] Release upgrade: two open tabs block `activate-update`; one window allows it. Old shell bytes stay immutable until the lead bumps VERSION. Required shell/Three failures remove the candidate cache; blocked fonts still permit installation; runtime quota errors still return downloaded responses.
-- [ ] On a 2× screen, Tiles labels remain crisp (512px cap, 266px glyph size on a .78-unit decal; anisotropy =4). Check mobile Tiles/Pyramid fit after orbit, zoom, resize and puzzle switches; unchanged frames reuse the fit.
+- [ ] On a 2Ã— screen, Tiles labels remain crisp (512px cap, 266px glyph size on a .78-unit decal; anisotropy =4). Check mobile Tiles/Pyramid fit after orbit, zoom, resize and puzzle switches; unchanged frames reuse the fit.
 - [ ] Space/Enter activate focused controls in every puzzle, including Learn. Both dialogs have a visible Close control and return focus. Practice, New daily, Sound and history confirmations have 44px coarse-pointer targets.
 - [ ] Check display grey (#8A867F, =3:1) and small meaningful text (--ink-2, =4.5:1) against the background. Preserve the studio hierarchy.
 - [ ] Lose/restore WebGL in Chrome: message disappears, lighting returns and the existing attempt resumes. No reload required.
