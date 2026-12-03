@@ -86,3 +86,17 @@ Browser/player checks below are pending; automated tests do not verify WebGL ren
 - [ ] Off-plan turns (keys, drags, slices, whole-cube rotations) silently recompute; Undo works; instructions match the view after orbiting, including from below.
 - [ ] Arrow sits on the camera-facing side of the layer and its head points the way the words say; faded pieces are neutral grey, relevant pieces in full colour.
 - [ ] Mobile 390px: five nav items on one line; headline, instruction and buttons don't overlap the cube or the help button.
+
+## 10. Mirror
+
+Browser checks remain pending for the lead: the sandbox cannot load the CDN or verify WebGL appearance.
+
+- [ ] Cube switcher reads 2×2 / 3×3 / 4×4 / Mirror, remembers Mirror across family switches, and restores `#mirror`. Legacy hashes, Daily's six-puzzle rotation and Learn remain unchanged.
+- [ ] Headline reads “The Mirror.” / “Solved by shape.” / “No colours to help.” Check every desktop/mobile viewport listed above, transitions, help, solved state and touch target spacing.
+- [ ] Solved shape is a cube with visibly unequal cuts, thin dark gaps and softly rounded edges. Silver has a slightly warm polished finish with no stickers. At the default view, all three visible faces read distinctly through reflection and shading; tune environment intensity if Chrome reveals flat or washed-out faces.
+- [ ] Scramble makes 25 turns and an irregular sculpture. No pieces clip at minimum zoom, during live/half turns, whole-cube rotations or orbiting underneath. Contact shadow follows the lowest part without crossing the sculpture and fades from below.
+- [ ] Mouse and touch: drag exposed faces and protruding side walls after a scramble. The intended logical layer follows the pointer; tiny drags, flicks, half turns and cancellation retain the usual behaviour. Background drag/double-tap and pinch/wheel still control the view.
+- [ ] U D L R F B, Shift, M E S, X Y Z and Ctrl/Cmd+Z work. Undo restores complete half turns; rapid undo, reset during scrambling/drag/settling, blur, modal opening and rapid family switching leave no stuck pieces or inputs.
+- [ ] Solve after scrambling as a player. Centre orientation matters; whole-cube rotations preserve solved status. Timer, move count, Again and reduced motion behave as on 3×3.
+- [ ] Records persist separately under `mirror`; sheet says “History · Mirror”, and clearing it leaves Cube/Daily records intact. Switch repeatedly between Mirror, all coloured cubes, Daily and Learn to check materials and disposal.
+- [ ] Following the lead's release version bump, load Mirror offline after installation, including when it was never opened online. Check subpath hosting and no console errors.

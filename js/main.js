@@ -258,7 +258,7 @@ function switchPuzzle(descriptor) {
     sizeSwitcher.replaceChildren(...puzzles.filter(item => item.family === descriptor.family && item.size).map(item => {
       const button = document.createElement('button');
       button.dataset.id = item.id;
-      button.textContent = `${item.size}\u00d7${item.size}`;
+      button.textContent = item.sizeLabel ?? `${item.size}\u00d7${item.size}`;
       button.addEventListener('click', () => switchPuzzle(item));
       return button;
     }));
@@ -406,7 +406,7 @@ function resize() {
   const direction = camera.position.clone().sub(controls.target).normalize();
   mobileFit = mobile ? {
     width, height, freeHeight: Math.max(1, switcherTop - document.querySelector('.site-header').getBoundingClientRect().bottom - 32),
-    size: currentPuzzle.size, boundingRadius: currentPuzzle.boundingRadius,
+    size: currentPuzzle.dynamicBounds ? undefined : currentPuzzle.size, boundingRadius: currentPuzzle.boundingRadius,
   } : null;
   fittedDistance = mobileFit ? fitMobileCamera({ ...mobileFit, direction: direction.toArray(), right: controls.basis.right }) : distanceForRadius(radius);
   silhouetteFit = currentPuzzle.fitVertices ? {
@@ -478,6 +478,10 @@ function renderFrame() {
   const beginningTurn = !currentPuzzle?.active && !currentPuzzle?.drag && currentPuzzle?.queue?.length && currentPuzzle.queue[0].layer !== null;
   if (beginningTurn) sound.click();
   currentPuzzle?.update(dt);
+  if (currentPuzzle.dynamicBounds) {
+    shadow.position.y = currentPuzzle.floorY;
+    shadow.scale.set(currentPuzzle.shadowScale, (currentPuzzle.shadowAspect ?? .85) * currentPuzzle.shadowScale, 1);
+  }
   learn.update(dt);
   hud.update();
   shadow.material.opacity = shadowOpacity(camera.position.y - controls.target.y, currentPuzzle.boundingRadius, shadow.position.y - controls.target.y);

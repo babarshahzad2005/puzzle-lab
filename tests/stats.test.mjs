@@ -43,12 +43,17 @@ test('store caps at 100 newest, isolates puzzles, persists and clears one', () =
   const { store, storage } = fixture();
   store.add('cube-2', solves([50])[0]);
   store.add('cube-4', solves([60])[0]);
+  store.add('mirror', solves([70])[0]);
   for (let time = 0; time < 105; time++) store.add('cube-3', solves([time])[0]);
   const restored = createStore(() => storage);
   assert.deepEqual(restored.get('cube-3').map(row => row.time), Array.from({ length: 100 }, (_, i) => i + 5));
   restored.clear('cube-3');
   assert.deepEqual(store.get('cube-3'), []);
   assert.deepEqual(store.get('cube-2'), solves([50]));
+  assert.deepEqual(store.get('cube-4'), solves([60]));
+  assert.deepEqual(store.get('mirror'), solves([70]));
+  restored.clear('mirror');
+  assert.deepEqual(store.get('mirror'), []);
   assert.deepEqual(store.get('cube-4'), solves([60]));
 });
 test('storage access, reads and quota failures never throw', () => {

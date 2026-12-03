@@ -28,6 +28,16 @@ test('Tiles routes are distinct from cubes and the family alias defaults to four
   }
 });
 
+test('Mirror has its own hash and history label within the cube switcher', () => {
+  const mirror = puzzleForHash('#mirror');
+  assert.equal(mirror.id, 'mirror');
+  assert.equal(mirror.family, 'cube');
+  assert.equal(mirror.sizeLabel, 'Mirror');
+  assert.equal(puzzleHash(mirror), '#mirror');
+  assert.deepEqual(mirror.help, puzzleForHash('#3').help.map(({ when, ...row }) => row));
+  assert.deepEqual(puzzles.filter(p => p.family === 'cube').map(p => p.id), ['cube-2', 'cube-3', 'cube-4', 'mirror']);
+});
+
 test('descriptor routing preserves cube hashes, adds Pyramid, and normalizes unknown hashes to #3', () => {
   for (const [hash, id] of [['#2', 'cube-2'], ['#3', 'cube-3'], ['#4', 'cube-4'], ['#pyramid', 'pyramid']]) {
     assert.equal(puzzleForHash(hash).id, id);

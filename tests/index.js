@@ -1,6 +1,7 @@
 ﻿// Directory entry point for `node --test tests/` on Node versions that resolve directories as modules.
 import './cubeMath.test.mjs';
 import './cubeMoves.test.mjs';
+import './mirror.test.mjs';
 import './ui.test.mjs';
 import './viewMath.test.mjs';
 import './stats.test.mjs';

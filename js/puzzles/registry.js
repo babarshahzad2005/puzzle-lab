@@ -20,6 +20,17 @@ export const puzzles = [
     create: ctx => new CubePuzzle(ctx, size),
   })),
   {
+    id: 'mirror', family: 'cube', navLabel: 'Cube', size: 3, sizeLabel: 'Mirror',
+    headline: { title: 'The Mirror.', lines: ['Solved by shape.', 'No colours to help.'] },
+    help: [
+      { keys: 'U D L R F B', label: 'Turn faces' },
+      { keys: 'Shift + key', label: 'Reverse' },
+      { keys: 'M E S', label: 'Slices' },
+      { keys: 'X Y Z', label: 'Rotate cube' },
+    ],
+    create: ctx => new CubePuzzle(ctx, 3, { finish: 'mirror' }),
+  },
+  {
     id: 'pyramid', family: 'pyramid', navLabel: 'Pyramid',
     headline: { title: 'The Pyramid.', lines: ['Fourteen pieces.', 'Four sides to settle.'] },
     help: [
@@ -52,6 +63,6 @@ export function learnDescriptor() {
     help: [{ keys: 'Show me / Space', label: 'Make the next turn' },
       { keys: 'Drag a face', label: 'Turn it yourself' }, ...base.help] };
 }
-export const puzzleHash = descriptor => ['daily', 'learn'].includes(descriptor.id) ? `#${descriptor.id}` : `#${descriptor.family === 'cube' ? descriptor.size : descriptor.id}`;
+export const puzzleHash = descriptor => ['daily', 'learn', 'mirror'].includes(descriptor.id) ? `#${descriptor.id}` : `#${descriptor.family === 'cube' ? descriptor.size : descriptor.id}`;
 export const puzzleForHash = hash => hash === '#learn' ? learnDescriptor() : hash === '#daily' ? dailyDescriptor() : puzzles.find(descriptor => puzzleHash(descriptor) === (hash === '#tiles' ? '#tiles-4' : hash))
   ?? puzzles.find(descriptor => descriptor.id === 'cube-3');
