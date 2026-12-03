@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reducedMotion } from '../ui/motion.js';
 import { normals, dot, cross } from './cubeState.js';
 
 const FADED = new THREE.Color(0xBDBAB3);
@@ -54,10 +55,13 @@ export function previewLayer(puzzle, pivot, move) {
 export class LearnView {
   constructor(puzzle) {
     this.puzzle = puzzle;
+    this.eye = new THREE.Vector3();
+    this.eyeArray = [0, 0, 0];
     this.stickers = puzzle.stickers.map(sticker => {
       const original = sticker.material;
       sticker.material = original.clone();
-      return { sticker, original, full: original.color.clone(), amount: 1 };
+      const colors = sticker.userData.cubie.children.filter(s => s.userData.color !== undefined).map(s => s.userData.color);
+      return { sticker, original, colors, full: original.color.clone(), amount: 1 };
     });
     this.arrow = new THREE.Group(); puzzle.group.add(this.arrow);
     this.pivot = new THREE.Group();
@@ -94,8 +98,9 @@ export class LearnView {
   update(dt, move, step, busy) {
     this.time += dt;
     for (const entry of this.stickers) {
-      const colors = entry.sticker.userData.cubie.children.filter(s => s.userData.color !== undefined).map(s => s.userData.color);
+      const colors = entry.colors;
       const target = this.relevant(colors, step) ? 1 : FADE_KEEP;
+      if (reducedMotion.matches) entry.amount = target;
       entry.amount += Math.sign(target - entry.amount) * Math.min(Math.abs(target - entry.amount), dt / .25);
       entry.sticker.material.color.copy(FADED).lerp(entry.full, entry.amount);
     }
@@ -112,19 +117,20 @@ export class LearnView {
     if (busy || moving || this.pointers.size || document.hidden || document.querySelector('dialog[open]')) {
       this.interrupt(); this.quietUntil = this.readyAt;
     }
-    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const reduced = reducedMotion.matches;
     const angle = move && !reduced ? nudgeAngle(this.time - this.readyAt) : 0;
     if (angle) {
       if (!this.restore) { this.restore = previewLayer(this.puzzle, this.pivot, move); this.pivot.add(this.arrow); }
       this.pivot.rotation[move.axis] = move.direction * angle;
     } else this.clearPreview();
 
-    const eye = this.puzzle.group.worldToLocal(this.puzzle.ctx.camera.position.clone()).toArray();
+    const eye = this.puzzle.group.worldToLocal(this.eye.copy(this.puzzle.ctx.camera.position)).toArray(this.eyeArray);
     const face = move ? cueFace(move, eye, this.face) : null;
     const decalKey = move ? `${key}/${face}` : '';
     const visible = Boolean(move) && !busy && !document.hidden;
     const changing = decalKey !== this.decalKey;
     const target = visible && !changing ? 1 : 0;
+    if (reducedMotion.matches) this.opacity = target;
     this.opacity += Math.sign(target - this.opacity) * Math.min(Math.abs(target - this.opacity), dt / .18);
     if (this.opacity === 0 && changing) {
       this.clearDecal(); this.decalKey = decalKey; this.face = face;

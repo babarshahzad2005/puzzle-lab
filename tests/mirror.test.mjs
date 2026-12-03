@@ -119,6 +119,7 @@ source = source.replace(/import \* as THREE[^;]+;/, `const THREE = {
 source = source.replace(/import \{ RoundedBoxGeometry \}[^;]+;/, '');
 source = source.replace("'../Puzzle.js'", JSON.stringify(new URL('../js/puzzles/Puzzle.js', import.meta.url).href));
 source = source.replace("'./cubeMath.js'", JSON.stringify(new URL('../js/puzzles/cube/cubeMath.js', import.meta.url).href));
+source = source.replace("'../../ui/motion.js'", JSON.stringify(new URL('../js/ui/motion.js', import.meta.url).href));
 const { CubePuzzle } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 test('shared CubePuzzle selects Mirror layers by tracked slots and delegates shape solved detection', () => {
   const cube = Object.create(CubePuzzle.prototype);

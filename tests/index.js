@@ -16,3 +16,4 @@ import './tilesMoves.test.mjs';
 import './pwa.test.mjs';
 import './daily.test.mjs';
 import './learn.test.mjs';
+import './robustness.test.mjs';

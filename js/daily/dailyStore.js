@@ -16,9 +16,10 @@ export function createDailyStore(getStorage = () => globalThis.localStorage) {
     try {
       const data = JSON.parse(getStorage().getItem(STORAGE_KEY));
       if (!data || typeof data !== 'object' || !data.results || Array.isArray(data.results) ||
-        typeof data.results !== 'object' || !Number.isSafeInteger(data.bestStreak) || data.bestStreak < 0 ||
-        !Object.entries(data.results).every(([key, result]) => validResult(key, result))) return empty();
-      return data;
+        typeof data.results !== 'object') return empty();
+      const results = Object.fromEntries(Object.entries(data.results).filter(([key, result]) => validResult(key, result)));
+      const latest = Object.keys(results).sort().at(-1);
+      return { results, bestStreak: latest ? streak(results, latest).best : 0 };
     } catch { return structuredClone(fallback); }
   }
   function save(data) {

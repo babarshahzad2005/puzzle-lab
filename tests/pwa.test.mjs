@@ -137,12 +137,12 @@ function workerFixture({ offline = false } = {}) {
   return { handlers, values, calls, removed, scope, fetchEvent };
 }
 
-test('SW serves stale shell immediately, refreshes it, and uses the subpath navigation fallback', async () => {
+test('SW serves immutable current shell and subpath navigation without fetching or writing', async () => {
   const f = workerFixture();
   f.values.set(`${f.scope}index.html`, new Response('cached'));
   assert.equal(await (await f.fetchEvent(f.scope, { mode: 'navigate' })).text(), 'cached');
-  assert.equal(await f.values.get(`${f.scope}index.html`).text(), 'fresh');
-  assert.deepEqual(f.calls, [`${f.scope}index.html`]);
+  assert.equal(await f.values.get(`${f.scope}index.html`).text(), 'cached');
+  assert.deepEqual(f.calls, []);
 });
 
 test('offline navigation and every shell asset survive a failed refresh', async () => {
@@ -218,7 +218,6 @@ test('activation deletes only this app’s old caches; updates never force activ
   // skipWaiting happens only on the page's explicit startup request, never during install.
   const install = worker.slice(worker.indexOf("addEventListener('install'"), worker.indexOf("addEventListener('message'"));
   assert.ok(!/skipWaiting/.test(install));
-  assert.match(worker, /event\.data === 'activate-update'\) self\.skipWaiting\(\)/);
   assert.ok(!/location\.reload\s*\(/.test(await read('js/main.js')));
   const page = await read('index.html');
   // The page reloads only once, only if it was already controlled, and never after player input.

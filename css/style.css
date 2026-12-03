@@ -2,7 +2,7 @@
   --bg: #ECEAE6;
   --ink: #111111;
   --ink-2: #6B6862;
-  --ink-3: #A29E97;
+  --ink-3: #8A867F;
   --line: #D9D5CE;
   --card: #F7F6F3;
   --margin: 48px;
@@ -43,14 +43,14 @@ body[data-solved="true"] .headline .result { opacity: 1; visibility: visible; }
 .bottom-block { position: fixed; bottom: var(--margin); left: var(--margin); }
 #timer { display: block; font-size: 56px; line-height: 1; letter-spacing: -.03em; }
 .session { margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-2); }
-#open-history { display: block; font-size: 14px; line-height: 20px; color: var(--ink-3); }
+#open-history { display: block; font-size: 14px; line-height: 20px; color: var(--ink-2); }
 #open-history[hidden] { display: none; }
 #open-history:hover, #open-history.new-best { color: var(--ink); }
 .actions { display: flex; gap: 28px; align-items: center; margin-top: 28px; }
 .primary { height: 44px; padding: 0 22px; border-radius: 22px; background: var(--ink); color: var(--bg); transition: background 150ms var(--ease), transform 150ms var(--ease); }
 .primary:not(:disabled):hover { background: #2A2A2A; text-decoration: none; }
 .primary:not(:disabled):active { transform: scale(.97); }
-#hint { font-size: 13px; line-height: 18px; color: var(--ink-3); margin: 12px 0 0; transition: opacity 400ms var(--ease); }
+#hint { font-size: 13px; line-height: 18px; color: var(--ink-2); margin: 12px 0 0; transition: opacity 400ms var(--ease); }
 #hint.used { opacity: 0; }
 body[data-daily="true"][data-solved="true"] #hint { display: none; }
 #open-help { position: fixed; right: var(--margin); bottom: var(--margin); width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; font-weight: 400; }
@@ -62,7 +62,7 @@ body[data-daily="true"][data-solved="true"] #hint { display: none; }
 .help-row:last-child { border: 0; padding-bottom: 0; }
 #sound { font-size: 14px; font-weight: 400; }
 .history-result { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-.history-result small { color: var(--ink-3); font-size: 11px; }
+.history-result small { color: var(--ink-2); font-size: 11px; }
 .history-moves { color: var(--ink-2); }
 #history-dialog .number { font-family: "Geist", sans-serif; }
 #history-rows .help-row:last-child { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
@@ -141,7 +141,7 @@ body[data-family="pyramid"] #size-switcher { display: none; }
 
 .actions [hidden], #daily-countdown[hidden], #daily-share-field[hidden] { display: none; }
 body[data-daily="true"] #size-switcher { display: none; }
-#daily-countdown { color: var(--ink-3); font-size: 13px; margin: 12px 0 0; }
+#daily-countdown { color: var(--ink-2); font-size: 13px; margin: 12px 0 0; }
 #daily-share-field { display: block; width: min(340px, calc(100vw - 40px)); margin-top: 12px; padding: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-2); font: 12px "Geist", sans-serif; resize: none; }
 .daily-history-row { line-height: 1.6; }
 #learn-instruction { display: none; }
@@ -153,7 +153,7 @@ body[data-learn="true"] #size-switcher,
 body[data-learn="true"] #hint { display: none; }
 body[data-learn="true"] .session { display: none; }
 body[data-learn="true"] #learn-instruction { display: block; max-width: min(460px, calc(100vw - 40px)); margin: 0; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
-#learn-notation, #learn-count { color: var(--ink-3); margin-left: 8px; }
+#learn-notation, #learn-count { color: var(--ink-2); margin-left: 8px; }
 #learn-count { font-size: 12px; white-space: nowrap; }
 body[data-learn="true"] #reset { order: 1; }
 body[data-learn="true"] #undo { order: 2; }
@@ -173,4 +173,10 @@ body[data-learn="true"] #undo { order: 2; }
   body[data-learn="true"] .headline .result { display: none; }
   body[data-learn="true"] .bottom-block { right: var(--margin); }
   body[data-learn="true"] .actions { gap: 24px; margin-top: 20px; }
+}
+
+dialog [data-close] { position: absolute; top: 16px; right: 24px; font-size: 14px; font-weight: 400; color: var(--ink-2); }
+#help-title, #history-title { padding-right: 60px; }
+@media (pointer: coarse) {
+  #daily-practice, #daily-next, #sound, #history-footer button, dialog [data-close], #learn-retry { min-width: 44px; min-height: 44px; }
 }

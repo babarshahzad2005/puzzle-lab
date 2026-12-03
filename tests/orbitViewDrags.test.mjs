@@ -21,6 +21,7 @@ async function puzzleClass(family, name) {
   source = source.replace(/import \{ (RoundedBoxGeometry|ConvexGeometry) \}[^;]+;/, '');
   source = source.replace("'../Puzzle.js'", JSON.stringify(new URL('../js/puzzles/Puzzle.js', import.meta.url).href));
   source = source.replace(`'./${family}Math.js'`, JSON.stringify(new URL(`../js/puzzles/${family}/${family}Math.js`, import.meta.url).href));
+  source = source.replace("'../../ui/motion.js'", JSON.stringify(new URL('../js/ui/motion.js', import.meta.url).href));
   return (await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`))[name];
 }
 const Cube = await puzzleClass('cube', 'CubePuzzle'), Pyramid = await puzzleClass('pyramid', 'PyramidPuzzle');

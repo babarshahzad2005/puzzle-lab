@@ -1,5 +1,5 @@
 // Bump on EVERY release. Waiting workers activate only after all app windows close.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const PREFIX = `puzzle-lab:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const PRECACHE = [
@@ -27,6 +27,7 @@ const PRECACHE = [
   './js/ui/dialogs.js',
   './js/ui/haptics.js',
   './js/ui/hud.js',
+  './js/ui/motion.js',
   './js/ui/orbitView.js',
   './js/ui/orbitViewMath.js',
   './js/ui/sound.js',
@@ -43,14 +44,22 @@ const PRECACHE = [
 const EXTERNAL_HOSTS = new Set(['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com']);
 const shellURLs = new Set(PRECACHE.map(path => new URL(path, self.registration.scope).href));
 
-async function storeFetch(cache, request) {
+async function storeFetch(cache, request, required = false) {
   const response = await fetch(request);
-  if (response.ok || response.type === 'opaque') await cache.put(request, response.clone());
+  if (response.ok || response.type === 'opaque') {
+    try { await cache.put(request, response.clone()); } catch (error) { if (required) throw error; }
+  }
   return response;
 }
 
 // The first page loads before SW control. Warm its entire pinned module graph
 // (including addon dependencies) and font files, not just resources it requests later.
+async function requiredAll(tasks) {
+  const results = await Promise.allSettled(tasks);
+  const failure = results.find(result => result.status === 'rejected');
+  if (failure) throw failure.reason;
+}
+
 async function warmExternal(cache, html) {
   const imports = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
   const seen = new Set();
@@ -58,12 +67,12 @@ async function warmExternal(cache, html) {
     if (seen.has(url)) return;
     seen.add(url);
     if (!EXTERNAL_HOSTS.has(new URL(url).hostname)) throw new Error('Unexpected module host');
-    const response = await storeFetch(cache, new Request(url, { mode: 'cors' }));
+    const response = await storeFetch(cache, new Request(url, { mode: 'cors' }), true);
     if (!response.ok) throw new Error(`Offline dependency unavailable: ${url}`);
     const source = await response.text();
     // Only real static import/export statements at line start (not text inside code or comments).
     const dependencies = [...source.matchAll(/^\s*(?:import|export)\b[^'";]*?(?:from\s*)?['"]([^'"]+)['"]/gm)];
-    await Promise.all(dependencies.map(([, specifier]) => {
+    await requiredAll(dependencies.map(([, specifier]) => {
       const mapped = imports[specifier] ?? (specifier.startsWith('three/addons/')
         ? imports['three/addons/'] + specifier.slice('three/addons/'.length) : new URL(specifier, url).href);
       return module(mapped);
@@ -75,30 +84,40 @@ async function warmExternal(cache, html) {
   for (const source of localSources) for (const [, addon] of source.matchAll(/from\s*['"]three\/addons\/([^'"]+)['"]/g)) {
     roots.add(imports['three/addons/'] + addon);
   }
-  await Promise.all([...roots].map(module));
-  const fontCSS = html.match(/href="(https:\/\/fonts.googleapis.com\/[^\"]+)"/)[1].replaceAll('&amp;', '&');
-  const cssResponse = await storeFetch(cache, new Request(fontCSS, { mode: 'cors' }));
-  if (!cssResponse.ok) throw new Error('Offline fonts unavailable');
-  const css = await cssResponse.text();
-  await Promise.all([...css.matchAll(/url\((https:\/\/fonts.gstatic.com\/[^)]+)\)/g)].map(([, url]) =>
-    storeFetch(cache, new Request(url, { mode: 'cors' })).then(response => {
-      if (!response.ok) throw new Error('Offline font unavailable');
-    })));
+  await requiredAll([...roots].map(module));
+  try {
+    const fontCSS = html.match(/href="(https:\/\/fonts.googleapis.com\/[^\"]+)"/)[1].replaceAll('&amp;', '&');
+    const cssResponse = await storeFetch(cache, new Request(fontCSS, { mode: 'cors' }));
+    if (!cssResponse.ok) throw new Error('Offline fonts unavailable');
+    const css = await cssResponse.text();
+    await Promise.all([...css.matchAll(/url\((https:\/\/fonts.gstatic.com\/[^)]+)\)/g)].map(([, url]) =>
+      storeFetch(cache, new Request(url, { mode: 'cors' })).then(response => {
+        if (!response.ok) throw new Error('Offline font unavailable');
+      })));
+  } catch { /* Fonts are optional; system fallback remains usable offline. */ }
 }
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(PRECACHE.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' })));
-    const html = await (await cache.match(new URL('./index.html', self.registration.scope))).text();
-    await warmExternal(cache, html);
+    try {
+      await cache.addAll(PRECACHE.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' })));
+      const html = await (await cache.match(new URL('./index.html', self.registration.scope))).text();
+      await warmExternal(cache, html);
+    } catch (error) {
+      await caches.delete(CACHE);
+      throw error;
+    }
     // Never activates itself here: an open solve is never interrupted (see the message handler).
   })());
 });
 
 // Only the page asks for this, and only at startup before any input (see index.html).
 self.addEventListener('message', event => {
-  if (event.data === 'activate-update') self.skipWaiting();
+  if (event.data === 'activate-update') event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (windows.length <= 1) await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', event => {
@@ -125,12 +144,9 @@ self.addEventListener('fetch', event => {
   const navigation = request.mode === 'navigate';
   const key = navigation ? new URL('./index.html', scope).href : request.url;
   if (!navigation && !shellURLs.has(key)) return;
-  // Start refresh immediately and keep it alive even after serving cached bytes.
-  const refreshed = caches.open(CACHE).then(cache => storeFetch(cache,
-    new Request(navigation ? key : request, { cache: 'no-cache' })));
-  event.waitUntil(refreshed.catch(() => {}));
+  // Release shell entries are immutable after installation, including navigation.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    return await cache.match(key) || refreshed;
+    return await cache.match(key) || fetch(new Request(navigation ? key : request, { cache: 'no-cache' }));
   })());
 });

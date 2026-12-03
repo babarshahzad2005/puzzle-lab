@@ -101,3 +101,16 @@ Browser checks remain pending for the lead: the sandbox cannot load the CDN or v
 - [ ] Solve after scrambling as a player. Centre orientation matters; whole-cube rotations preserve solved status. Timer, move count, Again and reduced motion behave as on 3√ó3.
 - [ ] Records persist separately under `mirror`; sheet says ‚ÄúHistory ¬∑ Mirror‚Äù, and clearing it leaves Cube/Daily records intact. Switch repeatedly between Mirror, all coloured cubes, Daily and Learn to check materials and disposal.
 - [ ] Following the lead's release version bump, load Mirror offline after installation, including when it was never opened online. Check subpath hosting and no console errors.
+
+## 11. Robustness
+
+- [ ] Release upgrade: two open tabs block `activate-update`; one window allows it. Old shell bytes stay immutable until the lead bumps VERSION. Required shell/Three failures remove the candidate cache; blocked fonts still permit installation; runtime quota errors still return downloaded responses.
+- [ ] On a 2◊ screen, Tiles labels remain crisp (512px cap, 266px glyph size on a .78-unit decal; anisotropy =4). Check mobile Tiles/Pyramid fit after orbit, zoom, resize and puzzle switches; unchanged frames reuse the fit.
+- [ ] Space/Enter activate focused controls in every puzzle, including Learn. Both dialogs have a visible Close control and return focus. Practice, New daily, Sound and history confirmations have 44px coarse-pointer targets.
+- [ ] Check display grey (#8A867F, =3:1) and small meaningful text (--ink-2, =4.5:1) against the background. Preserve the studio hierarchy.
+- [ ] Lose/restore WebGL in Chrome: message disappears, lighting returns and the existing attempt resumes. No reload required.
+- [ ] Corrupt one history/Daily row: valid siblings survive; Daily best streak is recomputed.
+- [ ] Block Learn loading: Show me stays disabled, instruction offers ìCouldn't load Learn. Retryî; unblock and Retry, then switch away during a delayed load and verify no stale attachment.
+- [ ] Toggle reduced motion while each puzzle is open: turns and Learn fades snap. Verify Learn guidance still tracks moved pieces; check Pyramid turns. Piece colours and temporary vectors are reused.
+
+Node regression tests cover worker failures/activation, storage salvage, contrast, shortcut routing, retry, restoration and camera-fit invalidation. CDN/WebGL rendering, actual tab lifecycle, touch hit testing and visual crispness require the lead's Chrome QA.

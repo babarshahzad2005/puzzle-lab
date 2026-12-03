@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reducedMotion } from '../../ui/motion.js';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { Puzzle } from '../Puzzle.js';
 import { CELLS, VERTICES, AXES, FACE_NORMALS, TURN, inLayer, nearestRotation,
@@ -22,6 +23,7 @@ function roundedTriangle(points) {
 export class PyramidPuzzle extends Puzzle {
   constructor(ctx) {
     super(ctx);
+    this.turnAxis = new THREE.Vector3();
     this.boundingRadius = Math.hypot(...VERTICES[0]);
     this.floorY = VERTICES[1][1] - .02;
     this.shadowScale = 2 * 1.15 * Math.hypot(VERTICES[1][0], VERTICES[1][2]) / 5;
@@ -39,7 +41,6 @@ export class PyramidPuzzle extends Puzzle {
     this.active = null;
     this.drag = null;
     this.scrambling = false;
-    this.reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   }
 
   mount() {
@@ -95,7 +96,7 @@ export class PyramidPuzzle extends Puzzle {
   }
 
   setPivotAngle(axis, angle) {
-    this.pivot.quaternion.setFromAxisAngle(new THREE.Vector3(...AXES[axis]), angle);
+    this.pivot.quaternion.setFromAxisAngle(this.turnAxis.set(...AXES[axis]), angle);
   }
 
   enqueue(move) {
@@ -148,7 +149,7 @@ export class PyramidPuzzle extends Puzzle {
     if (!this.active && this.queue.length && !this.drag) this.beginMove(this.queue.shift());
     if (!this.active) return;
     this.active.elapsed += dt;
-    const duration = this.reducedMotion ? .001 : this.active.duration ?? (this.active.source === 'scramble' ? .08 : .2);
+    const duration = reducedMotion.matches ? .001 : this.active.duration ?? (this.active.source === 'scramble' ? .08 : .2);
     const t = Math.min(this.active.elapsed / duration, 1);
     const eased = t * t * (3 - 2 * t);
     const start = this.active.startAngle ?? 0;

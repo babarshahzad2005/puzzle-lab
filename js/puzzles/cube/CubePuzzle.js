@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reducedMotion } from '../../ui/motion.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Puzzle } from '../Puzzle.js';
 import { layerToCoordinate, coordinateToLayer, snapCoordinate, generateScramble, angleToQuarterTurns, dragToAngle, quarterTurnDistance,
@@ -38,7 +39,6 @@ export class CubePuzzle extends Puzzle {
     this.active = null;
     this.drag = null;
     this.scrambling = false;
-    this.reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   }
 
   mount() {
@@ -194,7 +194,7 @@ export class CubePuzzle extends Puzzle {
     if (!this.active && this.queue.length && !this.drag) this.beginMove(this.queue.shift());
     if (!this.active) return;
     this.active.elapsed += dt;
-    const duration = this.reducedMotion ? .001 : this.active.duration ?? (this.active.source === 'scramble' ? .08 : .2);
+    const duration = reducedMotion.matches ? .001 : this.active.duration ?? (this.active.source === 'scramble' ? .08 : .2);
     const t = Math.min(this.active.elapsed / duration, 1);
     const eased = t * t * (3 - 2 * t);
     const start = this.active.startAngle ?? 0;

@@ -10,8 +10,8 @@ export function createStore(getStorage = () => globalThis.localStorage) {
     try {
       const data = JSON.parse(getStorage().getItem(STORAGE_KEY));
       if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
-      if (!Object.values(data).every(rows => Array.isArray(rows) && rows.every(validSolve))) return {};
-      return Object.fromEntries(Object.entries(data).map(([id, rows]) => [id, rows.slice(-100)]));
+      return Object.fromEntries(Object.entries(data).filter(([, rows]) => Array.isArray(rows))
+        .map(([id, rows]) => [id, rows.filter(validSolve).slice(-100)]));
     } catch { return {}; }
   }
   function save(data) {
