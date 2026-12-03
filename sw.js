@@ -8,6 +8,7 @@ const PRECACHE = [
   './js/main.js',
   './js/learn/cubeState.js',
   './js/learn/beginnerSolver.js',
+  './js/learn/method.js',
   './js/learn/viewInstructions.js',
   './js/learn/LearnController.js',
   './js/learn/LearnView.js',
