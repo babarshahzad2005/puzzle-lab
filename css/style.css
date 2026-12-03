@@ -144,6 +144,19 @@ body[data-daily="true"] #size-switcher { display: none; }
 #daily-countdown { color: var(--ink-3); font-size: 13px; margin: 12px 0 0; }
 #daily-share-field { display: block; width: min(340px, calc(100vw - 40px)); margin-top: 12px; padding: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink-2); font: 12px "Geist", sans-serif; resize: none; }
 .daily-history-row { line-height: 1.6; }
+#learn-instruction { display: none; }
+body[data-learn="true"] #timer,
+body[data-learn="true"] #moves,
+body[data-learn="true"] #move-label,
+body[data-learn="true"] #open-history,
+body[data-learn="true"] #size-switcher,
+body[data-learn="true"] #hint { display: none; }
+body[data-learn="true"] .session { display: none; }
+body[data-learn="true"] #learn-instruction { display: block; max-width: min(340px, calc(100vw - 40px)); margin: 0; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
+#learn-notation, #learn-count { color: var(--ink-3); margin-left: 8px; }
+#learn-count { font-size: 12px; white-space: nowrap; }
+body[data-learn="true"] #reset { order: 1; }
+body[data-learn="true"] #undo { order: 2; }
 @media (width < 760px) {
   #puzzle-nav { gap: 5px; white-space: nowrap; }
   #puzzle-nav button { font-size: 13px; }
@@ -155,4 +168,9 @@ body[data-daily="true"] #size-switcher { display: none; }
   body[data-daily="true"][data-solved="true"] .headline .result { display: block; }
   body[data-daily="true"] .bottom-block { right: var(--margin); }
   body[data-daily="true"] .actions { gap: 22px; }
+  body[data-learn="true"] .headline { display: block; position: relative; margin-bottom: 20px; }
+  body[data-learn="true"] #default-headline { display: block; }
+  body[data-learn="true"] .headline .result { display: none; }
+  body[data-learn="true"] .bottom-block { right: var(--margin); }
+  body[data-learn="true"] .actions { gap: 24px; margin-top: 20px; }
 }

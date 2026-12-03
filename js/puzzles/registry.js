@@ -45,6 +45,13 @@ export function dailyDescriptor(puzzleId = 'cube-3') {
   return { ...base, id: 'daily', dailyPuzzleId: base.id,
     help: [...base.help, { keys: 'Restart', label: "Today's scramble again" }] };
 }
-export const puzzleHash = descriptor => descriptor.id === 'daily' ? '#daily' : `#${descriptor.family === 'cube' ? descriptor.size : descriptor.id}`;
-export const puzzleForHash = hash => hash === '#daily' ? dailyDescriptor() : puzzles.find(descriptor => puzzleHash(descriptor) === (hash === '#tiles' ? '#tiles-4' : hash))
+export function learnDescriptor() {
+  const base = puzzles.find(item => item.id === 'cube-3');
+  return { ...base, id: 'learn', navLabel: 'Learn',
+    headline: { title: 'Step 1 of 7.', lines: ['The white cross.', 'Edges match the centres.'] },
+    help: [{ keys: 'Show me / Space', label: 'Make the next turn' },
+      { keys: 'Drag a face', label: 'Turn it yourself' }, ...base.help] };
+}
+export const puzzleHash = descriptor => ['daily', 'learn'].includes(descriptor.id) ? `#${descriptor.id}` : `#${descriptor.family === 'cube' ? descriptor.size : descriptor.id}`;
+export const puzzleForHash = hash => hash === '#learn' ? learnDescriptor() : hash === '#daily' ? dailyDescriptor() : puzzles.find(descriptor => puzzleHash(descriptor) === (hash === '#tiles' ? '#tiles-4' : hash))
   ?? puzzles.find(descriptor => descriptor.id === 'cube-3');

@@ -78,3 +78,11 @@ Browser/player checks below are pending; automated tests do not verify WebGL ren
 - [ ] Countdown changes each minute. Cross local midnight, including a DST transition and device sleep: idle Daily advances; active solve/practice is preserved with New daily available. A solve finishing after its date expires is uncounted practice. Selecting New daily loads today's seeded scramble.
 - [ ] Streak survives yesterday through today's end; a missed intervening day resets current but keeps best. Daily history lists day number, puzzle, time and moves, plus current/best streaks. Clear / No preserves data; Clear / Yes resets only Daily and leaves regular histories intact.
 - [ ] Repeat reload, practice, history and next-date entry offline after service-worker installation. Check v3 activation and all three Daily modules cached; existing tabs are never force-reloaded. Storage denial/corruption causes no crash.
+
+## 9. Learn
+- [ ] `#learn` loads Learn lazily (nothing from js/learn on other pages' startup); offline works after a first visit.
+- [ ] Headline uses the shared headline system: "Step N of 7." + step name + short line; no timer/moves/records; instruction line shows the next turn, notation and "k of n".
+- [ ] Following "Show me" from a fresh scramble reaches "Solved." with steps advancing 1→7 in order; the filled button then reads "New scramble".
+- [ ] Off-plan turns (keys, drags, slices, whole-cube rotations) silently recompute; Undo works; instructions match the view after orbiting, including from below.
+- [ ] Arrow sits on the camera-facing side of the layer and its head points the way the words say; faded pieces are neutral grey, relevant pieces in full colour.
+- [ ] Mobile 390px: five nav items on one line; headline, instruction and buttons don't overlap the cube or the help button.

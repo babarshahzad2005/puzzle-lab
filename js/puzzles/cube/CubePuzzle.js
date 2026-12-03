@@ -117,6 +117,7 @@ export class CubePuzzle extends Puzzle {
       this.ctx.hud.ready();
     }
     this.syncButtons();
+    this.onTurn?.(move);
   }
 
   update(dt) {

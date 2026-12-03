@@ -14,3 +14,4 @@ import './tilesMath.test.mjs';
 import './tilesMoves.test.mjs';
 import './pwa.test.mjs';
 import './daily.test.mjs';
+import './learn.test.mjs';

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitView } from './ui/orbitView.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { puzzles, puzzleHash, puzzleForHash, dailyDescriptor } from './puzzles/registry.js';
+import { puzzles, puzzleHash, puzzleForHash, dailyDescriptor, learnDescriptor } from './puzzles/registry.js';
 import { DailyController } from './daily/DailyController.js';
 import { HUD } from './ui/hud.js';
 import { initDialogs, hasDialog } from './ui/dialogs.js';
@@ -32,8 +32,13 @@ camera.position.set(6, 5, 7).normalize().multiplyScalar(19);
 const hud = new HUD();
 const stats = new Stats();
 const daily = new DailyController(hud);
-hud.onSolve = solve => daily.active ? daily.record(solve) : stats.record(solve);
-hud.onPresent = () => daily.present();
+// Learn is loaded only when the player opens it; until then a no-op stand-in.
+let learn = { active: false, leave() {}, present() {}, update() {}, onKeyDown: () => false };
+let learnModules = null;
+const loadLearn = () => learnModules ??= Promise.all([import('./learn/LearnController.js'), import('./learn/LearnView.js')])
+  .then(([{ LearnController }, { LearnView }]) => ({ controller: new LearnController(hud), LearnView }));
+hud.onSolve = solve => learn.active ? false : daily.active ? daily.record(solve) : stats.record(solve);
+hud.onPresent = () => { daily.present(); learn.present(); };
 let currentPuzzle;
 let currentDescriptor;
 let lastCube = puzzles.find(descriptor => descriptor.id === 'cube-3');
@@ -212,12 +217,13 @@ function switchPuzzle(descriptor) {
     ? document.querySelector(document.body.dataset.solved === 'true' ? '#result-headline' : '#default-headline').cloneNode(true) : null;
   cancelPointerInteraction();
   daily.leave();
+  learn.leave();
   currentPuzzle?.dispose();
   hud.reset();
   if (descriptor.id === 'daily') descriptor = dailyDescriptor(daily.prepare());
   currentDescriptor = descriptor;
-  if (descriptor.id !== 'daily' && descriptor.family === 'cube') lastCube = descriptor;
-  if (descriptor.id !== 'daily' && descriptor.family === 'tiles') lastTiles = descriptor;
+  if (!['daily', 'learn'].includes(descriptor.id) && descriptor.family === 'cube') lastCube = descriptor;
+  if (!['daily', 'learn'].includes(descriptor.id) && descriptor.family === 'tiles') lastTiles = descriptor;
   document.body.dataset.family = descriptor.family;
   currentPuzzle = descriptor.create(ctx);
   currentPuzzle.mount();
@@ -244,8 +250,8 @@ function switchPuzzle(descriptor) {
   const gestureHint = descriptor.family === 'tiles' ? 'Click or drag a tile to slide it.' : 'Drag a face to turn it.';
   canvas.setAttribute('aria-label', `${descriptor.navLabel} puzzle. ${gestureHint} Drag background to turn the view. ${help.map(row => `${row.keys}: ${row.label}`).join('. ')}.`);
   document.querySelector('#hint').textContent = gestureHint;
-  document.querySelector('#face-help').hidden = descriptor.family === 'tiles';
-  sizeSwitcher.setAttribute('aria-hidden', String(descriptor.id === 'daily' || descriptor.size === undefined));
+  document.querySelector('#face-help').hidden = descriptor.family === 'tiles' || descriptor.id === 'learn';
+  sizeSwitcher.setAttribute('aria-hidden', String(['daily', 'learn'].includes(descriptor.id) || descriptor.size === undefined));
   sizeSwitcher.setAttribute('aria-label', `${descriptor.navLabel} size`);
   if (sizeSwitcher.dataset.family !== descriptor.family) {
     sizeSwitcher.dataset.family = descriptor.family;
@@ -257,12 +263,21 @@ function switchPuzzle(descriptor) {
       return button;
     }));
   }
-  for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.family === (descriptor.id === 'daily' ? 'daily' : descriptor.family)));
+  for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.family === (['daily', 'learn'].includes(descriptor.id) ? descriptor.id : descriptor.family)));
   for (const button of sizeSwitcher.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.id === descriptor.id));
   shadow.position.y = currentPuzzle.floorY ?? -descriptor.size / 2 - .02;
   const shadowScale = currentPuzzle.shadowScale ?? descriptor.size / 3;
   shadow.scale.set(shadowScale, (currentPuzzle.shadowAspect ?? .85) * shadowScale, 1);
   if (descriptor.id === 'daily') daily.attach(currentPuzzle);
+  if (descriptor.id === 'learn') {
+    const puzzle = currentPuzzle;
+    loadLearn().then(({ controller, LearnView }) => {
+      if (currentPuzzle !== puzzle) return; // the player moved on while it loaded
+      learn = controller;
+      learn.attach(puzzle, new LearnView(puzzle));
+      resize();
+    }).catch(error => console.error('Learn failed to load', error));
+  }
   resize();
   if (outgoing) {
     outgoing.removeAttribute('id');
@@ -288,9 +303,16 @@ for (const family of [...new Set(puzzles.map(descriptor => descriptor.family))])
   button.addEventListener('click', () => switchPuzzle(family === 'cube' ? lastCube : family === 'tiles' ? lastTiles : descriptor));
   nav.append(button);
 }
+const learnButton = document.createElement('button');
+learnButton.textContent = 'Learn';
+learnButton.dataset.family = 'learn';
+learnButton.addEventListener('click', () => switchPuzzle(learnDescriptor()));
+nav.append(learnButton);
 function restoreSize() { switchPuzzle(puzzleForHash(location.hash)); }
 window.addEventListener('hashchange', restoreSize);
-hud.bind(() => daily.active ? {
+hud.bind(() => learn.active ? {
+  scramble: () => learn.primary(), reset: () => learn.newScramble(), undo: () => learn.undo(),
+} : daily.active ? {
   scramble: () => daily.action(), undo: () => { if (!daily.locked) currentPuzzle.undo(); }, reset() {},
 } : currentPuzzle);
 document.querySelector('#daily-practice').addEventListener('click', () => { daily.restart(true); resize(); });
@@ -311,7 +333,7 @@ document.addEventListener('puzzle:solved', () => {
   if (daily.active) stats.render();
   resize();
   sound.solve();
-  controls.celebrate();
+  if (!learn.active) controls.celebrate();
 });
 document.addEventListener('puzzle:reset', interact);
 document.addEventListener('puzzle:user-move', () => controls.stop());
@@ -322,6 +344,7 @@ window.addEventListener('keydown', event => {
   if (event.defaultPrevented || hasDialog()) return;
   if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
   if (daily.locked) return;
+  if (learn.active && learn.onKeyDown(event)) return;
   currentPuzzle?.onKeyDown(event);
 });
 
@@ -360,7 +383,7 @@ function resize() {
     headline.append(sizeSwitcher);
   }
   // Layout offsets exclude the bottom block's entrance animation translation.
-  const switcherTop = daily.active && mobile ? bottomBlock.offsetTop : bottomBlock.offsetTop + sizeSwitcher.offsetTop;
+  const switcherTop = (daily.active || learn.active) && mobile ? bottomBlock.offsetTop : bottomBlock.offsetTop + sizeSwitcher.offsetTop;
   controls.stop();
   fitHeadline();
   let centerX = width * .72;
@@ -429,7 +452,7 @@ function renderFrame() {
     camera.updateProjectionMatrix();
     if (t === 1) { introStart = null; camera.zoom = 1; camera.updateProjectionMatrix(); }
   }
-  controls.turntable = !reducedMotion.matches && !controls.animation && now - lastInteraction >= 6000 && !activePointers.size && !hasDialog() && !currentPuzzle?.active && !currentPuzzle?.queue?.length;
+  controls.turntable = !learn.active && !reducedMotion.matches && !controls.animation && now - lastInteraction >= 6000 && !activePointers.size && !hasDialog() && !currentPuzzle?.active && !currentPuzzle?.queue?.length;
   const animatingView = Boolean(controls.animation);
   controls.update(dt);
   if (silhouetteFit) {
@@ -455,6 +478,7 @@ function renderFrame() {
   const beginningTurn = !currentPuzzle?.active && !currentPuzzle?.drag && currentPuzzle?.queue?.length && currentPuzzle.queue[0].layer !== null;
   if (beginningTurn) sound.click();
   currentPuzzle?.update(dt);
+  learn.update(dt);
   hud.update();
   shadow.material.opacity = shadowOpacity(camera.position.y - controls.target.y, currentPuzzle.boundingRadius, shadow.position.y - controls.target.y);
   shadow.visible = camera.position.y > shadow.position.y;

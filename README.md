@@ -178,3 +178,9 @@ Share always uses the official result. Coarse-pointer devices try native sharing
 Daily data uses only `puzzle-lab:v1:daily`: `{ results: { "YYYY-MM-DD": { n, puzzleId, time, moves } }, bestStreak }`. Current streak counts consecutive solved dates ending today or yesterday. Select the streak line to see Daily history and the best streak; clearing asks for confirmation and affects only Daily. Storage failures retain results for the current page session when possible; there is no server or cross-device sync.
 
 `js/daily/dailyMath.js` owns calendar, seed, streak and sharing math; `dailyStore.js` validates and stores official results; `DailyController.js` coordinates the existing HUD and puzzle factories. Dependency-free tests cover DST, rotation, all scramble generators, exact share labels, first-solve persistence, practice isolation, rollover, storage failure and share fallbacks. Browser/player QA remains in QA.md section 8.
+
+## Learn
+
+Open **Learn** (last navigation item, `#learn`) for a guided, layer-by-layer beginner solve of the 3×3. Seven named steps (white cross → white corners → middle layer → yellow cross → yellow edges → yellow corners → twist the corners). The guide shows one turn at a time in plain language relative to the current view ("Turn the right face up."), with the notation and an ink arrow on the cube; pieces that matter for the current step keep their colour while the rest fade. After every turn it re-reads the cube, so any turn the player makes is fine — the guidance simply recomputes. **Show me** (or Space) makes the next turn. No timer, moves or records in Learn.
+
+The solver (`js/learn/beginnerSolver.js`) uses small bounded searches over single turns and the classic beginner algorithms — no precomputed tables — and Learn's modules are loaded only when the player opens it.
