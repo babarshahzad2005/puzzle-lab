@@ -45,7 +45,9 @@ const sune = alg('sune','Sune',"R U R' U R U2 R'",'Match the top again, then rep
 const swap = alg('corner-swap','Corner swap',"U R U' L' U R' U' L",'Keep a placed corner at front-right; repeat if needed.');
 const twist = alg('twist-corner','Twist a corner',"R' D' R D",'The cube looks scrambled mid-way. Keep going.');
 const align = alg('align-top','Align the top','U');
-export const lessons = steps.map((lines,i)=>({step:i+1,title:lines[0],lines,goal:lines[1],algorithms:[[lift,middle,flip,drop],[hand],[right,left],[cross],[sune,align],[swap],[twist,align]][i]}));
+const lessonGoals = ["Make a white cross on the bottom with side colours matching their centres.", "Put white corners on the bottom between matching side centres.", "Fill the middle layer with edges matching both centres beside them.", "Make a yellow cross on top; the corners can wait.", "Match the yellow edges to their side centres.", "Put yellow corners between matching centres, even if yellow faces sideways.", "Turn each yellow corner to face up, then line up the top."];
+[lift,middle,flip,drop,hand,right,left,cross,sune,swap,twist,align].forEach((a,i)=>a.note=["Lift the white edge towards the yellow centre.", "Raise the white edge beside the yellow centre.", "Flip the white sticker upwards beside yellow.", "Match the side colour, then turn twice to put white on the bottom.", "Repeat at front-right until white faces down and the sides match.", "Match the front centre, then place the edge in the middle on the right.", "Match the front centre, then place the edge in the middle on the left.", "Keep yellow on top. The dot becomes an L, then a line, then a cross.", "Turn the top after these moves and check the matching side colours.", "Keep a matching corner at front-right while the others change places.", "Keep green in front. Do R\u2032 D\u2032 R D in pairs until yellow faces up on that corner. The rest of the cube looks scrambled meanwhile. Then turn only the top to bring the next twisted corner to front-right. Finish every corner, then align the top.", "Turn only the top until its sides match the centres."][i]);
+export const lessons = steps.map((lines,i)=>({step:i+1,title:lines[0],lines,goal:lessonGoals[i],algorithms:[[lift,middle,flip,drop],[hand],[right,left],[cross],[sune,align],[swap],[twist,align]][i]}));
 const definitions = [
  ['bottom-edge','Bottom white edge','A white edge is in the bottom layer.'],
  ['middle-edge','Middle white edge','A white edge is between two side centres.'],
@@ -73,7 +75,7 @@ function result(s,step,id,a,front='F',setup=[],count=1,kind=null,piece=null) {
  const sequence=[...setup,...body];
  const after=applyMoves(s,sequence), key=kind==='edge'?'edges':'corners', divisor=kind==='edge'?2:3;
  const focus=kind?{piece:{kind,id:piece},at:{kind,slot:Math.floor(s[key][piece]/divisor)},target:{kind,slot:Math.floor(after[key][piece]/divisor)}}:null;
- const label=kind?[...(kind==='edge'?edgeNames:cornerNames)[piece]].map(f=>words[f]).join('-'):null;
+ const label=kind?[...(kind==='edge'?edgeNames:cornerNames)[piece]].map(f=>words[f]).join('\u2013'):null;
  return {step,goal:{title:lessons[step-1].title,detail:lessons[step-1].goal},stage:step===1?{id:id==='match-drop'?'cross':'daisy',title:id==='match-drop'?'Make the white cross.':'Make the daisy.'}:null,case:caseById[id],focus,front,algorithm:{...a,repeat:count>1?`Repeat ${count} times.`:a.note||null},sequence,algorithmStart:setup.length,hints:[label?`Find the ${label} ${kind}.`:caseById[id].spot,kind?`Hold ${words[front]} in front; ${kind==='corner'?'use the front-right slot':'match its side colour to the centre'}.`:`Hold ${words[front]} in front.`, `Use “${a.name}”: ${a.moves.join(' ')}.`],repetitions:count};
 }
 const petals=s=>range(0,4).filter(i=>s.edges[i]>=16 && s.edges[i]%2===0);
@@ -143,25 +145,14 @@ function lastPolicy(step) {
  }
  policies.set(step,table);return table;
 }
-// Case-specific "where" hints for the first two layers, in colour words.
-const sideColours=(kind,id)=>[...(kind==='edge'?edgeNames:cornerNames)[id]].filter(f=>f!=='D').map(f=>words[f]);
-function whereHint(g) {
- const id=g.case?.id, sides=g.focus?sideColours(g.focus.piece.kind,g.focus.piece.id):[];
- const first=g.algorithmStart>0?'First turn the top so the spot is free, then ':'';
- switch(id) {
-  case 'bottom-edge': case 'middle-edge': case 'sideways-top-edge':
-   return `${first}bring it up next to the yellow centre, white facing up.`.replace(/^./,c=>c.toUpperCase());
-  case 'match-drop': return `Turn the top until its ${sides[0]} side is above the ${sides[0]} centre, then flip it down.`;
-  case 'top-corner': return `Turn the top until it is above its slot, between ${sides[0]} and ${sides[1]}.`;
-  case 'stuck-corner': return 'It is in the wrong bottom slot. Hold it at front-right to lift it out.';
-  case 'edge-right': case 'edge-left': return `Turn the top until it makes an upside-down T with the ${words[g.front]} centre.`;
-  case 'stuck-edge': return 'It is stuck in the middle. Hold it at front-right to pop it out.';
-  default: return g.hints[1];
- }
-}
+const teaching = {"bottom-edge": ["Find a white edge in the bottom layer.", "keep yellow on top.", "Lift the petal towards the yellow centre."], "middle-edge": ["Find a white edge between two side centres.", "look beside the front centre.", "Raise the petal; white ends up beside the yellow centre."], "sideways-top-edge": ["Find a top edge with white facing sideways.", "look along the top row.", "Flip the top edge; white ends up facing up."], "match-drop": ["Find a white petal beside the yellow centre.", "match its side to its centre with a top turn.", "Match and drop; white joins the cross on the bottom."], "top-corner": ["Find a white corner in the top layer.", "put it above its matching home at front-right.", "Repeat the right-hand move; white ends up on the bottom."], "stuck-corner": ["Find a bottom white corner with mismatched colours.", "keep the trapped corner at front-right.", "Use the right-hand move to lift the corner out."], "edge-right": ["Find a top edge with no yellow that belongs on the right.", "match its side to the front centre with a top turn.", "Use To the right; the edge fits between matching centres."], "edge-left": ["Find a top edge with no yellow that belongs on the left.", "match its side to the front centre with a top turn.", "Use To the left; the edge fits between matching centres."], "stuck-edge": ["Find a middle edge with mismatched side colours.", "keep the trapped edge at front-right.", "Use To the right to bring the trapped edge to the top."], "dot": ["Find the yellow centre with no yellow edges facing up.", "after setup, keep yellow on top.", "Use Yellow cross; the dot becomes a small yellow L."], "l": ["Find two yellow edges making a small L on top.", "after setup, point the L to the back-left.", "Use Yellow cross; the L becomes a yellow line."], "line": ["Find two yellow edges making a straight line on top.", "after setup, hold the line left-to-right.", "Use Yellow cross; four yellow edges now face up."], "adjacent": ["Find two nearby top edges matching their side centres.", "after setup, keep matches at back and right.", "Use Sune, then check which yellow edges match their centres."], "opposite": ["Find two opposite top edges matching their centres.", "after setup, keep the matches opposite.", "Use Sune, then turn the top to find two nearby matches."], "align": ["Find yellow edges waiting above their side centres.", "turn only the top to match the side centres.", "Align the top; each yellow edge matches its side centre."], "one-corner": ["Find a yellow corner between its three colour centres.", "keep that matching corner at front-right.", "Use Corner swap; check the other corners for matching colours."], "no-corner": ["Find yellow corners with none in the matching place.", "keep yellow on top as corners change places.", "Use Corner swap; look for a corner between matching centres."], "twist": ["Find a corner with yellow facing sideways.", "turn only the top to bring each corner to front-right.", "Do R\u2032 D\u2032 R D in pairs until this corner has yellow facing up."]};
+for (const c of cases) c.spot = teaching[c.id][0].replace(/^Find /, "Look for ");
 export function guide(s) {
  const g=guideRaw(s);
- if(g.step<=3&&g.hints?.length)g.hints[1]=whereHint(g);
+ if(g.case) {
+  const [find,where,which]=teaching[g.case.id];
+  g.hints=[find,`Hold ${words[g.front]} in front; ${where}`,which];
+ }
  return g;
 }
 function guideRaw(s) {
