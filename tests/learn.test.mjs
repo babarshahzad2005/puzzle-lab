@@ -106,3 +106,80 @@ test('Learn is lazy-loaded and small', async () => {
   }
   assert.ok(bytes < 150_000, `Learn payload ${bytes} bytes`);
 });
+
+// Load the real cue helpers without needing the browser's Three.js import map.
+const cueSource = (await readFile(new URL('js/learn/LearnView.js', root), 'utf8'))
+  .replace(/import \* as THREE[^;]+;/, 'const THREE = { Color: class {} };')
+  .replace("'./cubeState.js'", JSON.stringify(new URL('js/learn/cubeState.js', root).href));
+const { cueFace, turnTangent, nudgeAngle, previewLayer } = await import(`data:text/javascript;base64,${Buffer.from(cueSource).toString('base64')}`);
+const { normals, physicalMove } = await import('../js/learn/cubeState.js');
+
+test('decal selects the most facing eligible surface for every move, including below', () => {
+  for (const token of Object.keys(moves)) {
+    const move = physicalMove(token), axis = ['x', 'y', 'z'].indexOf(move.axis);
+    for (const eye of [[6,5,7], [-6,5,7], [6,-8,-7], [-6,-8,-7], [0,-10,1], [10,0,0]]) {
+      const eligible = Object.keys(normals).filter(f => normals[f][axis] === 0 || (move.axis !== 'y' && normals[f][axis] === move.layer - 1));
+      const score = f => normals[f].reduce((s, n, i) => s + n * eye[i], 0);
+      assert.equal(score(cueFace(move, eye)), Math.max(...eligible.map(score)), token);
+    }
+  }
+  const move = physicalMove('U');
+  assert.equal(cueFace(move, [1.05, 0, 1], 'F'), 'F');
+  assert.equal(cueFace(move, [2, 0, 1], 'F'), 'R');
+});
+
+test('nudge has exact rest, peak, easing and repeated zero endpoints', () => {
+  const peak = Math.PI / 15;
+  assert.equal(nudgeAngle(-.001), 0); assert.equal(nudgeAngle(0), 0);
+  assert.ok(Math.abs(nudgeAngle(.225) - peak * .875) < 1e-15);
+  assert.equal(nudgeAngle(.45), peak); assert.equal(nudgeAngle(.56), peak);
+  assert.ok(Math.abs(nudgeAngle(.795) - peak / 2) < 1e-15);
+  assert.equal(nudgeAngle(1.02), 0); assert.equal(nudgeAngle(2.4), 0);
+  for (let i = 0; i < 1000; i++) assert.equal(nudgeAngle(i * 2.42 + 1.03), 0);
+});
+
+test('decal tangents match CubePuzzle right-hand turns for faces, primes and doubles', async () => {
+  const cube = await readFile(new URL('js/puzzles/cube/CubePuzzle.js', root), 'utf8');
+  for (const [face, axis, side, sign] of [['U','y',1,-1], ['D','y',-1,1], ['R','x',1,-1], ['L','x',-1,1], ['F','z',1,-1], ['B','z',-1,1]]) {
+    assert.ok(cube.includes(`${face}: ['${axis}', ${side}, ${sign}]`));
+    for (const suffix of ['', "'", '2']) {
+      const move = physicalMove(face + suffix), direction = sign * (suffix === "'" ? -1 : 1);
+      assert.equal(move.direction, direction);
+      for (const radial of Object.values(normals)) {
+        const [x,y,z] = radial;
+        const expected = { x: [0,-z,y], y: [z,0,-x], z: [-y,x,0] }[axis].map(n => n * direction || 0);
+        assert.deepEqual(turnTangent(move, radial).map(n => n || 0), expected);
+      }
+    }
+  }
+});
+
+test('preview restores bit-exact components and matrices for 1000 cycles without state events', () => {
+  class Value {
+    constructor(value) { this.value = [...value]; }
+    clone() { return new Value(this.value); }
+    copy(other) { this.value = [...other.value]; return this; }
+  }
+  class Group {
+    constructor() { this.children = []; }
+    add(c) { c.parent?.remove(c); this.children.push(c); c.parent = this; }
+    remove(c) { this.children = this.children.filter(x => x !== c); c.parent = null; }
+  }
+  const group = new Group(), pivot = new Group();
+  const position = new Value([1, -0, .125]); position.x = 1;
+  const c = { position, quaternion: new Value([0, Math.SQRT1_2, 0, Math.SQRT1_2]), scale: new Value([1,1,1]), matrix: new Value([1, -0, 1e-17]), matrixAutoUpdate: true };
+  group.add(c);
+  const fail = () => assert.fail('preview must not emit state events');
+  const puzzle = { group, cubies: [c], history: [], queue: [], onTurn: fail, ctx: { hud: { userMove: fail }, onDragCommit: fail, onTouchCommit: fail } };
+  const snapshot = () => JSON.stringify([c.position.value, c.quaternion.value, c.scale.value, c.matrix.value, puzzle.history, puzzle.queue]);
+  const before = snapshot();
+  for (let i = 0; i < 1000; i++) {
+    const restore = previewLayer(puzzle, pivot, physicalMove('R'));
+    assert.equal(c.parent, pivot); assert.equal(snapshot(), before);
+    // Even accidental component changes during a preview must be restored.
+    c.quaternion.value[1] += .123; c.matrix.value[2] += .4;
+    restore(); assert.equal(c.parent, group); assert.equal(snapshot(), before);
+    assert.ok(Object.is(c.position.value[1], -0)); assert.ok(Object.is(c.matrix.value[1], -0));
+    assert.equal(group.children.length, 1);
+  }
+});

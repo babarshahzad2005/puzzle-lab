@@ -37,6 +37,7 @@ export class LearnController {
   }
   newScramble() {
     if (this.busy()) return;
+    this.view?.clearPreview();
     this.preparing = true; this.sequence = []; this.index = 0; this.step = null;
     this.puzzle.reset();
     // Rotate the initial cube so white is physically underneath. Outer turns
@@ -49,6 +50,7 @@ export class LearnController {
     this.refresh();
   }
   refresh() {
+    this.view?.guidanceChanged();
     this.state = this.readState(this.puzzle);
     this.sequence = this.solve(this.state); this.index = 0;
     this.setStep(currentStep(this.state));
@@ -56,6 +58,7 @@ export class LearnController {
   }
   turned(move) {
     if (!this.active || this.preparing || !move.turns) return;
+    this.view?.guidanceChanged();
     const expected = this.next;
     // Always reread transforms; never infer the state from history or the plan.
     this.state = this.readState(this.puzzle);
@@ -66,10 +69,10 @@ export class LearnController {
     this.present();
   }
   get next() { return this.sequence[this.index] ? physicalMove(this.sequence[this.index], this.state?.frame) : null; }
-  showMe() { if (!this.busy() && this.next) this.puzzle.enqueue({ ...this.next, source: 'user' }); }
+  showMe() { if (!this.busy() && this.next) { this.view?.interrupt(); this.puzzle.enqueue({ ...this.next, source: 'user' }); } }
   // The filled button: "Show me" while learning, "New scramble" once solved.
   primary() { if (this.step === 8) this.newScramble(); else this.showMe(); }
-  undo() { this.puzzle.undo(); }
+  undo() { this.view?.interrupt(); this.puzzle.undo(); }
   setStep(step) {
     if (this.step === step) return;
     const previous = this.step; this.step = step;
@@ -125,6 +128,7 @@ export class LearnController {
     if (!normals[face]) return false;
     event.preventDefault();
     if (!this.puzzle.scrambling && !this.puzzle.drag) {
+      this.view?.interrupt();
       const { yaw, pitch } = this.puzzle.ctx.controls;
       this.puzzle.enqueue({ ...physicalMove(viewFaces(yaw,pitch)[face] + (event.shiftKey ? "'" : '')), source: 'user' });
     }

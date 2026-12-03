@@ -152,7 +152,7 @@ body[data-learn="true"] #open-history,
 body[data-learn="true"] #size-switcher,
 body[data-learn="true"] #hint { display: none; }
 body[data-learn="true"] .session { display: none; }
-body[data-learn="true"] #learn-instruction { display: block; max-width: min(340px, calc(100vw - 40px)); margin: 0; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
+body[data-learn="true"] #learn-instruction { display: block; max-width: min(460px, calc(100vw - 40px)); margin: 0; color: var(--ink-2); font-size: 16px; line-height: 1.5; }
 #learn-notation, #learn-count { color: var(--ink-3); margin-left: 8px; }
 #learn-count { font-size: 12px; white-space: nowrap; }
 body[data-learn="true"] #reset { order: 1; }
