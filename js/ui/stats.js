@@ -27,7 +27,7 @@ export class Stats {
     if (this.dialog.open) closeDialog(this.dialog);
     this.id = descriptor.id;
     this.daily = daily;
-    this.size = daily ? 'Daily' : descriptor.size ? `${descriptor.size}\u00d7${descriptor.size}` : descriptor.navLabel;
+    this.size = daily ? 'Daily' : descriptor.sizeLabel ?? (descriptor.size ? `${descriptor.size}\u00d7${descriptor.size}` : descriptor.navLabel);
     this.endMoment();
   }
   endMoment() {
