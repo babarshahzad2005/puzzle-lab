@@ -121,10 +121,10 @@ test('shared reduced motion responds to live changes', async () => {
   change({ matches: true }); assert.equal(vm.runInContext('reducedMotion.matches', context), true);
   change({ matches: false }); assert.equal(vm.runInContext('reducedMotion.matches', context), false);
 });
-test('both actual dialogs include explicit labelled close controls', async () => {
+test('all actual dialogs include explicit labelled close controls', async () => {
   const html = await read('index.html');
   const dialogs = [...html.matchAll(/<dialog\b[^>]*>([\s\S]*?)<\/dialog>/g)];
-  assert.equal(dialogs.length, 2);
+  assert.equal(dialogs.length, 3);
   for (const [, body] of dialogs) assert.match(body, /<button data-close aria-label="Close">Close<\/button>/);
 });
 test('tile labels cap DPR and anisotropy while preserving world-space glyph proportions', async () => {

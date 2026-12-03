@@ -80,6 +80,12 @@ Browser/player checks below are pending; automated tests do not verify WebGL ren
 - [ ] Repeat reload, practice, history and next-date entry offline after service-worker installation. Check v3 activation and all three Daily modules cached; existing tabs are never force-reloaded. Storage denial/corruption causes no crash.
 
 ## 9. Learn
+- [ ] Full guidance: Hint reveals focus, target, algorithm, then turn preview. The following press performs the turn. New sequences reset hints; placeholder goes directly to Show me.
+- [ ] Always show the turn persists after reload; Space on focused buttons remains native.
+- [ ] Your moves lists all seven lessons and algorithms; Close/Escape restores focus; switching puzzles closes it.
+- [ ] Check view-relative chips at four yaw quadrants, Face it preserving pitch/zoom and reduced motion, setup copy and repeat notes.
+- [ ] Verify focus glow and depth-tested target outlines at current frame slots, hidden during turns. Check desktop rows and 390px wrapping without cube overlap in Chrome.
+
 - [ ] `#learn` loads Learn lazily (nothing from js/learn on other pages' startup); offline works after a first visit.
 - [ ] Headline uses the shared headline system: "Step N of 7." + step name + short line; no timer/moves/records; instruction line shows the next turn, notation and "k of n".
 - [ ] Following "Show me" from a fresh scramble reaches "Solved." with steps advancing 1→7 in order; the filled button then reads "New scramble".

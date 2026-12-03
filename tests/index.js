@@ -17,3 +17,5 @@ import './pwa.test.mjs';
 import './daily.test.mjs';
 import './learn.test.mjs';
 import './robustness.test.mjs';
+
+import './learn-teaching.test.mjs';

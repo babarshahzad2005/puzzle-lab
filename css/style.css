@@ -180,3 +180,23 @@ dialog [data-close] { position: absolute; top: 16px; right: 24px; font-size: 14p
 @media (pointer: coarse) {
   #daily-practice, #daily-next, #sound, #history-footer button, dialog [data-close], #learn-retry { min-width: 44px; min-height: 44px; }
 }
+
+/* Learn teaching sheet */
+#learn-teaching, #learn-lessons, #learn-setting { display: none; }
+body[data-learn="true"] #learn-teaching, body[data-learn="true"] #learn-lessons { display: block; }
+body[data-learn="true"] #learn-setting { display: flex; }
+#learn-teaching { max-width: min(540px, calc(100vw - 40px)); font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+#learn-teaching p { margin: 0 0 6px; }
+#learn-stage { color: var(--ink); font-size: 16px; }
+#learn-chips { display: inline-flex; gap: 9px; font-family: Geist, sans-serif; font-variant-numeric: tabular-nums; }
+#learn-chips .current { color: var(--ink); border-bottom: 1px solid currentColor; }
+#learn-chips .upcoming { opacity: .65; }
+#learn-repeat { margin-top: 6px !important; }
+#learn-face { margin-left: 8px; font-size: 13px; }
+body[data-learn="true"] #learn-lessons { order: 1; }
+#learn-lessons-dialog { position: fixed; inset: auto 24px 80px auto; width: 440px; max-width: calc(100vw - 24px); max-height: 75dvh; overflow: auto; padding: 24px; border: 1px solid var(--line); background: #ECEAE6; color: var(--ink); }
+#learn-lessons-dialog::backdrop { background: transparent; }
+#learn-lesson-list { padding-left: 20px; font-size: 13px; }
+#learn-lesson-list li { border-top: 1px solid var(--line); padding: 8px 0; }
+#learn-lesson-list p { margin: 4px 0; }
+@media (max-width: 600px) { body[data-learn="true"] .actions { gap: 16px; } #learn-chips { flex-wrap: wrap; } }
