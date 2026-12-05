@@ -89,20 +89,32 @@ function firstLayers(s,step) {
     if(t.edges[i]===i*2) return result(s,1,'match-drop',drop,front,u,1,'edge',i);
    }
   }
-  // Recognise a single-piece recipe, protecting every existing petal.
-  for(const i of range(0,4).filter(i=>!p.includes(i))) {
+  // Keep completed cross arms whenever a petal can be built without disturbing them.
+  const completed = range(0,4).filter(i => s.edges[i] === i*2);
+  const unfinished = range(0,4).filter(i => !p.includes(i) && !completed.includes(i));
+  let fallback;
+  for(const i of [...unfinished, ...completed]) {
    const slot=Math.floor(s.edges[i]/2);
    const recipes=slot<4?[lift,alg('raise-petal','Raise a petal','F')]:slot<8?[middle,alg('raise-petal','Raise a petal',"F'")]:[flip];
    for(const a of recipes) for(const front of fronts) for(const u of tops) {
     const t=applyMoves(s,[...u,...canonicalToState(a.moves,front)]);
-    if(petals(t).includes(i)&&p.every(j=>petals(t).includes(j))) return result(s,1,slot<4?'bottom-edge':slot<8?'middle-edge':'sideways-top-edge',a,front,u,1,'edge',i);
+    if(petals(t).includes(i)&&p.every(j=>petals(t).includes(j))) {
+     const recipe = [s,1,slot<4?'bottom-edge':slot<8?'middle-edge':'sideways-top-edge',a,front,u,1,'edge',i];
+     if(completed.every(j => t.edges[j] === j*2)) return result(...recipe);
+     fallback ??= recipe;
+    }
    }
   }
   // A sideways bottom edge first moves into the middle layer.
   for(const i of range(0,4).filter(i=>s.edges[i]<8)) for(const front of fronts) for(const suffix of ['',"'"]) for(const u of tops) {
    const a=alg('raise-petal','Raise a petal','F'+suffix),t=applyMoves(s,[...u,...canonicalToState(a.moves,front)]);
-   if(t.edges[i]>=8&&t.edges[i]<16&&p.every(j=>petals(t).includes(j))) return result(s,1,'bottom-edge',a,front,u,1,'edge',i);
+   if(t.edges[i]>=8&&t.edges[i]<16&&p.every(j=>petals(t).includes(j))) {
+    const recipe = [s,1,'bottom-edge',a,front,u,1,'edge',i];
+    if(completed.every(j => t.edges[j] === j*2)) return result(...recipe);
+    fallback ??= recipe;
+   }
   }
+  if(fallback) return result(...fallback);
  }
  if(step===2) {
   for(const i of range(0,4).filter(i=>s.corners[i]>=12)) for(const u of tops) for(let n=1;n<=5;n++) {
@@ -163,6 +175,12 @@ export function guide(s) {
   }
   // Pattern steps: the Spot line already says what to look for.
   if(!g.focus)first='';
+  if(g.step===5 && g.algorithmStart>0) {
+   const setup = g.sequence[0];
+   const turn = setup === 'U2' ? 'halfway around' : setup === "U'" ? 'right' : 'left';
+   g.case = {...g.case, spot:'Look at the side colours of the four yellow edges on top.'};
+   second = `Hold ${front} in front with yellow up. Turn the top ${turn} to find two matches.`;
+  }
   g.hints=[first,second,which];
  }
  return g;
@@ -193,12 +211,7 @@ function guideRaw(s) {
  out.sequence=sequence;out.parts=parts;out.algorithmStart=parts.find(p=>p.algorithm.id==='twist-corner').start;out.hints=['Find a yellow corner facing sideways.','Keep the same front; turn only the top between corners.',twist.note];return out;
 }
 export function practiceState(step,random=Math.random) {
- if(!Number.isInteger(step)||step<1||step>7)throw new RangeError('Step must be 1-7');
- for(let attempt=0;attempt<100;attempt++){
-  let s=applyMoves(createState(),Array.from({length:25},()=> 'UDLRFB'[Math.floor(random()*6)]+['',"'",'2'][Math.floor(random()*3)]));
-  for(let n=0;n<100;n++){const g=guide(s);if(g.step===step)return s;if(g.step>step)break;s=applyMoves(s,g.sequence);}
- }
- throw new Error('Could not generate requested practice step');
+ return practiceScript(step,random).state;
 }
 // The moves (state frame, from a solved white-on-D cube) that reach a practice
 // position for `step`: a scramble, then the guide's own plans for earlier steps.

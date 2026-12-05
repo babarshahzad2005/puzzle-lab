@@ -16,7 +16,7 @@ test('focused button Space is not intercepted',()=>{const c=controller();assert.
 test('view-relative chips and Face it yaw cover four sides',()=>{
  const c=controller();for(const [i,front] of ['F','R','B','L'].entries()){
  const yaw=i*Math.PI/2;assert.equal(viewToken(physicalMove(front),yaw,0),'F');let direction;
- c.guidanceData.front=front;c.puzzle={ctx:{controls:{pitch:.3,distance:8,resetTo:(d)=>direction=d}}};c.faceIt();
- const faced=Math.atan2(direction[0],direction[2]);assert.ok(Math.abs(Math.sin(faced-yaw-Math.atan2(6,7)))<1e-10);assert.equal(viewToken(physicalMove(front),faced,0),'F');assert.ok(Math.abs(direction[1]-Math.sin(.35))<1e-10);
+ c.guidanceData.front=front;c.puzzle={ctx:{controls:{pitch:-.6,distance:8,resetTo:(d, distance)=>{direction=d;assert.equal(distance,8);}}}};c.faceIt();
+ const faced=Math.atan2(direction[0],direction[2]);assert.ok(Math.abs(Math.sin(faced-yaw-Math.atan2(6,7)))<1e-10);assert.equal(viewToken(physicalMove(front),faced,0),'F');assert.ok(Math.abs(direction[1]-Math.sin(-.6))<1e-10);
  }
 });

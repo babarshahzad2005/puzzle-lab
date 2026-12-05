@@ -16,7 +16,8 @@ export function viewFaces(yaw, pitch) {
 export function viewToken(move, yaw, pitch) {
   const normal = [0,0,0]; normal[['x','y','z'].indexOf(move.axis)] = move.layer-1;
   const physical = Object.keys(normals).find(f => dot(normals[f], normal) > .99);
-  const relative = Object.keys(viewFaces(yaw,pitch)).find(f => viewFaces(yaw,pitch)[f] === physical);
+  const faces = viewFaces(yaw, pitch);
+  const relative = Object.keys(faces).find(f => faces[f] === physical);
   return relative + (move.turns === 2 ? '2' : move.direction === -(move.layer-1) ? '' : "'");
 }
 export function instruction(token) {

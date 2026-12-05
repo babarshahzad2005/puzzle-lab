@@ -6,6 +6,15 @@ import {createState,applyMoves,edgeSlots,cornerSlots,moves,normals} from '../js/
 const rng=seed=>()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
 const scramble=r=>Array.from({length:25},()=> 'UDLRFB'[r()*6|0]+['',"'",'2'][r()*3|0]);
 const seen=new Map(), algorithms=new Set();
+test('the daisy keeps finished cross arms when the remaining edge is on a side', () => {
+ for(const face of 'FRBL') {
+  const state = applyMoves(createState(), [face]);
+  const next = applyMoves(state, guide(state).sequence);
+  for(let i = 0; i < 4; i++) {
+   if (state.edges[i] === 2*i) assert.equal(next.edges[i], 2*i);
+  }
+ }
+});
 function solve(s,stats){let previous=1,total=0;const per=Array(7).fill(0);for(let n=0;n<100;n++){
  const start=performance.now(),g=guide(s);if(stats){stats.ms+=performance.now()-start;stats.calls++;}
  assert.ok(g.step>=previous);previous=g.step;if(g.step===8){if(stats){stats.total+=total;stats.max=Math.max(stats.max,total);per.forEach((v,i)=>{stats.per[i]+=v;stats.worst[i]=Math.max(stats.worst[i],v);});}return;}

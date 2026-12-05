@@ -119,12 +119,14 @@ test('decal selects the most facing eligible surface for every move, including b
   for (const token of Object.keys(moves)) {
     const move = physicalMove(token), axis = ['x', 'y', 'z'].indexOf(move.axis);
     for (const eye of [[6,5,7], [-6,5,7], [6,-8,-7], [-6,-8,-7], [0,-10,1], [10,0,0]]) {
-      const eligible = Object.keys(normals).filter(f => normals[f][axis] === 0 || (move.axis !== 'y' && normals[f][axis] === move.layer - 1));
+      const eligible = Object.keys(normals).filter(f => normals[f][axis] === 0 || normals[f][axis] === move.layer - 1);
       const score = f => normals[f].reduce((s, n, i) => s + n * eye[i], 0);
       assert.equal(score(cueFace(move, eye)), Math.max(...eligible.map(score)), token);
     }
   }
   const move = physicalMove('U');
+  assert.equal(cueFace(move, [0, 10, 1]), 'U');
+  assert.equal(cueFace(physicalMove('D'), [0, -10, 1]), 'D');
   assert.equal(cueFace(move, [1.05, 0, 1], 'F'), 'F');
   assert.equal(cueFace(move, [2, 0, 1], 'F'), 'R');
 });

@@ -22,16 +22,17 @@ const edgeHome = i => i * 2, cornerHome = i => i * 3;
 const edgeSolved = (s, i) => s.edges[i] === edgeHome(i);
 const cornerSolved = (s, i) => s.corners[i] === cornerHome(i);
 const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
+const bottom = range(0, 4), middle = range(4, 8), topEdges = range(8, 12);
 
 export function currentStep(s) {
-  if (!range(0, 4).every(i => edgeSolved(s, i))) return 1;
-  if (!range(0, 4).every(i => cornerSolved(s, i))) return 2;
-  if (!range(4, 8).every(i => edgeSolved(s, i))) return 3;
+  if (!bottom.every(i => edgeSolved(s, i))) return 1;
+  if (!bottom.every(i => cornerSolved(s, i))) return 2;
+  if (!middle.every(i => edgeSolved(s, i))) return 3;
   // Top edges: all in the top layer (slots 16–23) with the yellow sticker up (even slot).
-  if (!range(8, 12).every(i => s.edges[i] >= 16 && s.edges[i] % 2 === 0)) return 4;
-  if (!range(8, 12).every(i => edgeSolved(s, i))) return 5;
-  if (!range(4, 8).every(i => Math.floor(s.corners[i] / 3) === i)) return 6;
-  return range(4, 8).every(i => cornerSolved(s, i)) ? 8 : 7;
+  if (!topEdges.every(i => s.edges[i] >= 16 && s.edges[i] % 2 === 0)) return 4;
+  if (!topEdges.every(i => edgeSolved(s, i))) return 5;
+  if (!middle.every(i => Math.floor(s.corners[i] / 3) === i)) return 6;
+  return middle.every(i => cornerSolved(s, i)) ? 8 : 7;
 }
 
 // ---- macros -------------------------------------------------------------
@@ -93,7 +94,6 @@ function slotDistance(stage, type) {
   return table;
 }
 
-const apply = (s, m) => ({ edges: s.edges.map(v => m.edges[v]), corners: s.corners.map(v => m.corners[v]) });
 const opposite = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
 
 // Iterative deepening over macros. goal(state) decides success; bound(state)
@@ -101,6 +101,9 @@ const opposite = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
 function search(stage, start, goal, bound, maxDepth) {
   const list = macroSets()[stage];
   const path = [];
+  const levels = Array.from({length: maxDepth}, () => ({
+    edges: new Uint8Array(start.edges.length), corners: new Uint8Array(start.corners.length),
+  }));
   let nodes = 0;
   function dfs(s, depth, last) {
     if (goal(s)) return true;
@@ -112,7 +115,10 @@ function search(stage, start, goal, bound, maxDepth) {
       }
       if (last && m.face === 'U' && last.tokens[0][0] === 'U' && last.tokens.length === 1 && stage > 1) continue;
       path.push(m);
-      if (dfs(apply(s, m), depth - 1, m)) return true;
+      const next = levels[depth - 1];
+      for (let i = 0; i < s.edges.length; i++) next.edges[i] = m.edges[s.edges[i]];
+      for (let i = 0; i < s.corners.length; i++) next.corners[i] = m.corners[s.corners[i]];
+      if (dfs(next, depth - 1, m)) return true;
       path.pop();
     }
     return false;

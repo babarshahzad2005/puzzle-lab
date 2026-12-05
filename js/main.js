@@ -91,7 +91,7 @@ function cast(event) {
 
 // Capture-phase listeners run before OrbitView sees the gesture.
 canvas.addEventListener('pointerdown', event => {
-  if (daily.locked || learnPending()) return;
+  if (daily.locked || learnPending() || (learn.active && learn.done)) return;
   if (capturedPointers.size) { event.stopImmediatePropagation(); return; }
   cast(event);
   currentPuzzle?.group.updateMatrixWorld(true);
@@ -364,7 +364,7 @@ window.addEventListener('keydown', event => {
   if (event.defaultPrevented || hasDialog()) return;
   if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, [contenteditable], [role="button"]')) return;
   if (daily.locked || learnPending()) return;
-  if (learn.active && learn.onKeyDown(event)) return;
+  if (learn.active && (learn.onKeyDown(event) || learn.done)) return;
   currentPuzzle?.onKeyDown(event);
 });
 

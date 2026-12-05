@@ -58,9 +58,9 @@ export class LearnController {
     const c = this.puzzle.ctx.controls, n = normals[this.guidanceData.front || 'F'];
     const frame = this.state.frame || [[1,0,0],[0,1,0],[0,0,1]];
     const world = n.map((_, i) => frame.reduce((sum, axis, j) => sum + axis[i]*n[j], 0));
-    // Same three-quarter view as the start ([6, 5, 7]): front plus right side, from above.
+    // Match the starting azimuth so the front and right faces are both visible.
     const yaw = Math.atan2(world[0], world[2]) + Math.atan2(6, 7);
-    const pitch = Math.max(c.pitch, .35);
+    const pitch = c.pitch;
     c.resetTo([Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch)], c.distance);
   }
   attach(puzzle, view) {
@@ -98,13 +98,15 @@ export class LearnController {
   busy() { return Boolean(this.puzzle?.active || this.puzzle?.drag || this.puzzle?.queue.length); }
   availability() {
     if (!this.active) return;
-    this.hud.buttons.scramble.disabled = this.busy() || (!this.mode && this.step !== 8 && !this.sequence[this.index]);
-    this.hud.buttons.undo.disabled = !this.puzzle.canUndo();
-    this.hud.buttons.reset.disabled = this.busy();
+    const busy = this.busy();
+    document.querySelector('#learn-lessons').disabled = busy || (this.mode === 'test' && !this.done);
+    this.hud.buttons.scramble.disabled = busy || (!this.mode && this.step !== 8 && !this.sequence[this.index]);
+    this.hud.buttons.undo.disabled = this.done || !this.puzzle.canUndo();
+    this.hud.buttons.reset.disabled = busy;
   }
   newScramble(mode = null) {
     if (this.busy()) return;
-    this.mode = mode; this.done = false; this.result = ''; this.attempt = null; this.testMoves = 0; this.started = Date.now();
+    this.mode = mode; this.done = false; this.result = ''; this.attempt = null; this.testMoves = 0;
     this.view?.clearPreview();
     this.preparing = true; this.sequence = []; this.index = 0; this.step = null;
     this.puzzle.reset();
@@ -121,6 +123,7 @@ export class LearnController {
     } else this.puzzle.scramble();
     while (this.busy()) this.puzzle.update(1);
     this.preparing = false;
+    this.started = Date.now();
     this.refresh();
   }
   refresh() {
@@ -141,7 +144,8 @@ export class LearnController {
     if (this.mode === 'test') {
       if (move.source !== 'undo') this.testMoves++;
       if (currentStep(this.state) === 8) {
-        this.done = true; this.seconds = (Date.now() - this.started) / 1000;
+        this.done = true; this.seconds = Math.max(0, Date.now() - this.started) / 1000;
+        this.puzzle.queue.length = 0;
         progress.recordTest({ passed: true, moves: this.testMoves, seconds: this.seconds });
       }
       this.present(); return;
@@ -149,6 +153,7 @@ export class LearnController {
     if (this.attempt && move.source !== 'undo') this.attempt.moves++;
     this.undoing = move.source === 'undo';
     this.track(move, expected);
+    if (this.done) this.puzzle.queue.length = 0;
     this.undoing = false;
     this.present();
   }
@@ -184,15 +189,33 @@ export class LearnController {
   }
   get next() { return this.sequence[this.index] ? physicalMove(this.sequence[this.index], this.state?.frame) : null; }
   showMe() {
-    if (this.busy() || !this.next || this.offTrack) return;
+    if (this.done || this.mode === 'test' || this.busy() || !this.next || this.offTrack) return;
     this.rung = 4; this.noteHint();
     this.view?.interrupt();
     // Half of a half turn already done: finish it with one more quarter.
     const move = this.half != null ? { ...this.next, turns: 1, direction: this.half } : this.next;
     this.puzzle.enqueue({ ...move, source: 'user' });
   }
-  // The filled button: "Show me" while learning, "New scramble" once solved.
-  primary() { if (this.mode === 'test') { if (this.done) location.hash = '#3'; else this.confirmGiveUp(); return; } if (this.mode === 'practice' && this.done) { this.practice(this.practiceStep); return; } if (this.step === 8) { if (Object.values(progress.load().steps).every(s => s.learned)) this.startTest(); else this.newScramble(); } else if (this.offTrack) this.undo(); else if (!this.busy() && this.rung < 4) { this.rung = this.rungs().find(r => r > this.rung) || 4; this.noteHint(); this.present(); } else this.showMe(); }
+  primary() {
+    if (this.busy()) return;
+    if (this.mode === 'test') {
+      if (this.done) location.hash = '#3';
+      else this.confirmGiveUp();
+    } else if (this.mode === 'practice' && this.done) {
+      this.practice(this.practiceStep);
+    } else if (this.step === 8) {
+      if (progress.summary(progress.load()).learned === 7) this.startTest();
+      else this.newScramble();
+    } else if (this.offTrack) {
+      this.undo();
+    } else if (this.rung < 4) {
+      this.rung = this.rungs().find(r => r > this.rung) || 4;
+      this.noteHint();
+      this.present();
+    } else {
+      this.showMe();
+    }
+  }
   undo() { if (this.done) return; this.view?.interrupt(); this.puzzle.undo(); }
   setStep(step) {
     if (this.step === step) return;
@@ -217,15 +240,16 @@ export class LearnController {
     copy.querySelector('p').replaceChildren(...lines.map(text => { const span = document.createElement('span'); span.textContent = text; return span; }));
   }
   present() {
-    if (!this.active) return;
+    if (!this.active || this.preparing) return;
     document.body.dataset.learnMode = this.mode || '';
     document.body.dataset.learnDone = String(Boolean(this.done));
+    document.querySelector('#learn-instruction').setAttribute('aria-live', this.mode === 'test' && !this.done ? 'off' : 'polite');
     this.writeHeadline();
     this.modeUI();
     document.body.dataset.solved = 'false';
     document.querySelector('#default-headline').setAttribute('aria-hidden', 'false');
     document.querySelector('#result-headline').setAttribute('aria-hidden', 'true');
-    this.hud.status.textContent = this.step === 8 ? 'Solved' : 'Ready';
+    this.hud.status.textContent = this.step === 8 || (this.mode === 'test' && this.done) ? 'Solved' : 'Ready';
     const solved = this.step === 8;
     this.hud.buttons.scramble.textContent = this.mode === 'test' ? this.done ? 'Race it in Cube' : 'Give up' : this.done ? 'Again' : solved ? Object.values(progress.load().steps).every(s => s.learned) ? 'Take the final test' : 'New scramble' : this.offTrack ? 'Undo' : this.rung < 4 ? 'Hint' : 'Show me';
     this.hud.buttons.reset.textContent = 'New scramble';
@@ -235,30 +259,31 @@ export class LearnController {
   }
   update(dt = 0) {
     if (!this.active || !this.state) return;
+    const put = (id, value) => {
+      const el = document.querySelector(id);
+      if (el && el.textContent !== value) el.textContent = value;
+    };
     if (this.mode === 'test') {
       this.view?.setTeaching?.(null, this.state.frame, 0);
       this.view?.update(dt, null, 8, true);
-      document.querySelector('#learn-turn').textContent = `${this.testMoves} ${this.testMoves === 1 ? 'move' : 'moves'} · ${this.hud.format(this.done ? this.seconds * 1000 : Date.now() - this.started)}`;
-      document.querySelector('#learn-notation').textContent = '';
-      document.querySelector('#learn-count').textContent = '';
+      put('#learn-turn', `${this.testMoves} ${this.testMoves === 1 ? 'move' : 'moves'} · ${this.hud.format(this.done ? this.seconds * 1000 : Date.now() - this.started)}`);
+      put('#learn-notation', '');
+      put('#learn-count', '');
       return;
     }
     const { yaw = 0, pitch = 0 } = this.puzzle.ctx.controls;
     const token = this.next ? viewToken(this.next, yaw, pitch) : '';
     const text = token ? instruction(token) : '';
-    const line = document.querySelector('#learn-instruction');
-    if (line.dataset.token !== token || line.dataset.index !== String(this.index) || this.rung >= 4) {
-      line.dataset.token = token; line.dataset.index = String(this.index);
-      document.querySelector('#learn-turn').textContent = text;
-      document.querySelector('#learn-notation').textContent = token;
-      document.querySelector('#learn-count').textContent = token ? `${this.index+1} of ${this.sequence.length}` : '';
-    }
     const g = this.guidanceData || {};
-    const put = (id, text) => { const el = document.querySelector(id); if (el && el.textContent !== text) el.textContent = text; };
     put('#learn-stage', g.stage?.title || '');
     put('#learn-spot', g.case?.spot ? `Spot: ${g.case.spot}` : '');
-    if (this.rung < 4) { put('#learn-turn', g.hints?.[this.rung - 1] || ''); put('#learn-notation', ''); put('#learn-count', ''); }
-    if (this.offTrack) { put('#learn-turn', `That turn wasn't part of the move. Undo ${this.offTrack > 1 ? `${this.offTrack} turns` : 'it'} to continue.`); put('#learn-notation', ''); put('#learn-count', ''); }
+    const preview = this.rung >= 4 && !this.offTrack;
+    const prompt = this.offTrack
+      ? `That turn wasn't part of the move. Undo ${this.offTrack > 1 ? `${this.offTrack} turns` : 'it'} to continue.`
+      : preview ? text : g.hints?.[this.rung - 1] || '';
+    put('#learn-turn', prompt);
+    put('#learn-notation', preview ? token : '');
+    put('#learn-count', preview && token ? `${this.index + 1} of ${this.sequence.length}` : '');
     const algorithm = document.querySelector('#learn-algorithm');
     if (algorithm) {
       algorithm.hidden = this.rung < 3 || !g.algorithm;
@@ -283,31 +308,52 @@ export class LearnController {
           chip.className = i + start === this.index ? 'current' : i + start < this.index ? 'done' : 'upcoming'; return chip;
         }));
       }
-      put('#learn-setup', this.rung >= 3 && this.index < start && g.algorithm ? `First: turn the top ${token.endsWith('2') ? 'twice' : token.endsWith("'") ? 'right' : 'left'}.` : '');
+      put('#learn-setup', this.rung >= 3 && this.index < begin && g.algorithm && token ? `First: ${text[0].toLowerCase()}${text.slice(1)}` : '');
       const frontMove = physicalMove(g.front || 'F', this.state.frame);
       const aligned = viewToken(frontMove, yaw, 0)[0] === 'F';
       document.querySelector('#learn-align').hidden = !g.algorithm || aligned;
       put('#learn-facing', `Turn the view so ${{ F: 'green', B: 'blue', R: 'orange', L: 'red' }[g.front || 'F']} faces you.`);
     }
-    this.view?.setTeaching?.(g.focus, this.state.frame, this.rung);
-    this.view?.update(dt, this.rung >= 4 && !this.offTrack ? this.next : null, this.step, this.busy());
+    this.view?.setTeaching?.(this.done ? null : g.focus, this.state.frame, this.rung);
+    this.view?.update(dt, preview && !this.done ? this.next : null, this.done ? 8 : this.step, this.busy());
   }
   button(label, action) {
     const b = document.createElement('button'); b.textContent = label; b.onclick = action; return b;
   }
-  practice(step) { closeDialog(document.querySelector('#learn-lessons-dialog')); this.practiceStep = step; this.newScramble('practice'); }
-  startTest() { closeDialog(document.querySelector('#learn-lessons-dialog')); this.newScramble('test'); }
+  practice(step) {
+    if (this.busy()) return;
+    closeDialog(document.querySelector('#learn-lessons-dialog'));
+    this.practiceStep = step;
+    this.newScramble('practice');
+    document.querySelector('#viewport canvas').focus();
+  }
+  startTest() {
+    if (this.busy()) return;
+    closeDialog(document.querySelector('#learn-lessons-dialog'));
+    this.newScramble('test');
+    document.querySelector('#viewport canvas').focus();
+  }
   confirmGiveUp() {
     const el = document.querySelector('#learn-mode-actions');
+    const cancel = this.button('No', () => {
+      this.present();
+      document.querySelector('#viewport canvas').focus();
+    });
     el.replaceChildren('Give up? ', this.button('Yes', () => {
       progress.recordTest({ passed: false }); this.mode = null; this.done = false; this.attempt = null; this.refresh();
-    }), this.button('No', () => this.present()));
+      document.querySelector('#viewport canvas').focus();
+    }), cancel);
+    cancel.focus();
   }
   modeUI() {
     const line = document.querySelector('#learn-result');
     if (!line) return;
-    const item = progress.load().steps[this.practiceStep];
-    line.textContent = this.mode === 'practice' ? this.result || `Practice · ${item.clean} of 3 clean` : '';
+    let status = '';
+    if (this.mode === 'practice') {
+      const item = progress.load().steps[this.practiceStep];
+      status = this.result || (item.learned ? 'Practice · Learned' : `Practice · ${item.clean} of 3 clean`);
+    }
+    if (line.textContent !== status) line.textContent = status;
     const actions = document.querySelector('#learn-mode-actions'); actions.replaceChildren();
     if (this.mode === 'practice' && this.done && this.practiceStep < 7) actions.append(this.button('Next step', () => this.practice(this.practiceStep + 1)));
     if (this.mode) actions.append(this.button('Back to Learn', () => this.newScramble()));
@@ -325,7 +371,8 @@ export class LearnController {
     document.querySelector('#learn-lesson-list').replaceChildren(...rows);
     const footer = document.querySelector('#learn-progress-actions');
     const reset = this.button('Reset progress', () => footer.replaceChildren('Reset all progress? ', this.button('Yes', () => { progress.reset(); this.openLessons(); }), this.button('No', () => this.openLessons())));
-    footer.replaceChildren(this.button(p.test.passed ? `Passed · ${p.test.best.moves} moves` : 'Take the test', () => this.startTest()), reset);
+    const testLabel = p.test.best ? `Passed · ${p.test.best.moves} moves` : p.test.passed ? 'Passed · Take the test again' : 'Take the test';
+    footer.replaceChildren(this.button(testLabel, () => this.startTest()), reset);
     openDialog(document.querySelector('#learn-lessons-dialog'));
   }
   onKeyDown(event) {

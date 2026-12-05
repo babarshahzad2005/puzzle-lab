@@ -22,4 +22,5 @@ import './method.test.mjs';
 import './learn-teaching.test.mjs';
 import './learn-tracking.test.mjs';
 import './learn-round2.test.mjs';
+import './learn-progress.test.mjs';
 import './learn-copy.test.mjs';

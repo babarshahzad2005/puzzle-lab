@@ -8,8 +8,7 @@ const axes = ['x', 'y', 'z'];
 
 export function cueFace(move, eye, previous) {
   const axis = axes.indexOf(move.axis), side = move.layer - 1;
-  const candidates = Object.keys(normals).filter(f => normals[f][axis] === 0 ||
-    (move.axis !== 'y' && normals[f][axis] === side));
+  const candidates = Object.keys(normals).filter(f => normals[f][axis] === 0 || normals[f][axis] === side);
   const length = Math.hypot(...eye) || 1;
   const score = f => dot(normals[f], eye) / length;
   const best = candidates.reduce((a, b) => score(b) > score(a) ? b : a);

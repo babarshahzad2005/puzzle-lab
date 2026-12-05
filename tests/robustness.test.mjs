@@ -113,6 +113,10 @@ test('global shortcuts ignore interactive targets in every puzzle including Lear
     handler({ target: new Element('canvas'), code: 'Space' });
   }
   assert.equal(calls, 2);
+  learn.done = true;
+  learn.onKeyDown = () => false;
+  handler({ target: new Element('canvas'), code: 'KeyR' });
+  assert.equal(calls, 2, 'a completed Learn session blocks ordinary cube shortcuts');
 });
 test('shared reduced motion responds to live changes', async () => {
   let change;
